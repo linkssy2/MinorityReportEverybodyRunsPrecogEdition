@@ -1,0 +1,152 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Minority Report Everybody Runs: Precog Edition"
+        Width="1100" Height="760" MinWidth="960" MinHeight="700"
+        WindowStyle="None" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
+        Background="#030B13" Foreground="#EFF9FF" FontFamily="Bahnschrift" UseLayoutRounding="True">
+  <Window.Resources>
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="9"/><Setter Property="Background" Value="#182B4B"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
+        <Border Background="{TemplateBinding Background}" Margin="2,0,0,0">
+          <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical">
+            <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/></Track.DecreaseRepeatButton>
+            <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="#639EBB" BorderBrush="#96D9EF" BorderThickness="1"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+            <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/></Track.IncreaseRepeatButton>
+          </Track>
+        </Border>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <LinearGradientBrush x:Key="Metal" StartPoint="0,0" EndPoint="1,1">
+      <GradientStop Color="#E0EEF5" Offset="0"/><GradientStop Color="#4A677A" Offset="0.18"/>
+      <GradientStop Color="#152A3B" Offset="0.48"/><GradientStop Color="#AFC2D0" Offset="0.73"/><GradientStop Color="#20384A" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Glass" StartPoint="0,0" EndPoint="0.9,1">
+      <GradientStop Color="#D7196698" Offset="0"/><GradientStop Color="#ED07366A" Offset="0.23"/>
+      <GradientStop Color="#F00A2456" Offset="0.72"/><GradientStop Color="#E00D507C" Offset="1"/>
+    </LinearGradientBrush>
+    <Storyboard x:Key="ScannerMotion" RepeatBehavior="Forever">
+      <DoubleAnimation Storyboard.TargetName="RingRotation" Storyboard.TargetProperty="Angle" From="0" To="360" Duration="0:0:54" RepeatBehavior="Forever"/>
+      <DoubleAnimation Storyboard.TargetName="Sweep" Storyboard.TargetProperty="Y" From="-240" To="780" Duration="0:0:9" RepeatBehavior="Forever"/>
+      <DoubleAnimation Storyboard.TargetName="Signal" Storyboard.TargetProperty="Opacity" From="0.4" To="1" Duration="0:0:2.5" AutoReverse="True" RepeatBehavior="Forever"/>
+    </Storyboard>
+    <Style TargetType="Button">
+      <Setter Property="Height" Value="56"/><Setter Property="Margin" Value="0,0,0,8"/>
+      <Setter Property="Foreground" Value="#F0FAFF"/><Setter Property="FontSize" Value="21"/>
+      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/><Setter Property="Padding" Value="20,8"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Grid RenderTransformOrigin="0,0.5">
+          <Grid.RenderTransform><ScaleTransform x:Name="Scale"/></Grid.RenderTransform>
+          <Border x:Name="Frame" BorderBrush="#406B95B2" BorderThickness="0,0,0,1" Background="#19001233"/>
+          <Border x:Name="Selection" Opacity="0" BorderBrush="#B8DFF5" BorderThickness="1">
+            <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#804B9CC5"/><GradientStop Color="#103371AA" Offset="1"/></LinearGradientBrush></Border.Background>
+          </Border>
+          <Path x:Name="Arrow" Data="M0,0 L9,8 L0,16 Z" Fill="#F1F581" Width="9" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="3,0,0,0" Opacity="0"/>
+          <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}">
+            <ContentPresenter.Effect><DropShadowEffect Color="#000917" ShadowDepth="3" BlurRadius="1" Opacity="0.9"/></ContentPresenter.Effect>
+          </ContentPresenter>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#F4F58A"/><Setter TargetName="Selection" Property="Opacity" Value="1"/><Setter TargetName="Arrow" Property="Opacity" Value="1"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="#F4F58A"/><Setter TargetName="Selection" Property="Opacity" Value="1"/><Setter TargetName="Arrow" Property="Opacity" Value="1"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value="0.7"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="#819BB1"/><Setter TargetName="Frame" Property="Opacity" Value="0.35"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+  </Window.Resources>
+  <Border BorderBrush="{StaticResource Metal}" BorderThickness="2">
+    <Grid ClipToBounds="True">
+      <Grid.Background><RadialGradientBrush Center="0.38,0.3" RadiusX="0.85" RadiusY="0.9"><GradientStop Color="#164466"/><GradientStop Color="#030811" Offset="1"/></RadialGradientBrush></Grid.Background>
+      <Grid IsHitTestVisible="False" Opacity="0.32" Width="1060" Height="1060" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,-310,0" RenderTransformOrigin="0.5,0.5">
+        <Grid.RenderTransform><RotateTransform x:Name="RingRotation"/></Grid.RenderTransform>
+        <Ellipse Stroke="#63B1D0" StrokeThickness="2" Margin="30"/>
+        <Ellipse Stroke="#B0E2ED" StrokeThickness="15" StrokeDashArray="0.13,1.8" Margin="48"/>
+        <Ellipse Stroke="#5B94B0" StrokeThickness="1" Margin="76"/>
+        <Ellipse Stroke="#5995B7" StrokeThickness="32" StrokeDashArray="0.2,2.3" Margin="101"/>
+        <Ellipse Stroke="#84CEE8" StrokeThickness="3" Margin="150"/>
+        <Ellipse Stroke="#609EBE" StrokeThickness="7" StrokeDashArray="9,3,1,3" Margin="175"/>
+        <Ellipse Stroke="#75B4CF" StrokeThickness="1" Margin="232"/>
+        <Path Stroke="#99C3D8" StrokeThickness="2" Data="M530,195 L820,695 L240,695 Z M530,260 L765,665 L295,665 Z"/>
+      </Grid>
+      <Rectangle IsHitTestVisible="False" Height="210" VerticalAlignment="Top" Opacity="0.13">
+        <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#0000CFFF"/><GradientStop Color="#BF7CDBFF" Offset="0.8"/><GradientStop Color="#0000CFFF" Offset="1"/></LinearGradientBrush></Rectangle.Fill>
+        <Rectangle.RenderTransform><TranslateTransform x:Name="Sweep" Y="-240"/></Rectangle.RenderTransform>
+      </Rectangle>
+      <Grid Margin="24,0,24,16">
+        <Grid.RowDefinitions><RowDefinition Height="42"/><RowDefinition Height="*"/><RowDefinition Height="28"/></Grid.RowDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="43*"/><ColumnDefinition Width="26"/><ColumnDefinition Width="57*"/></Grid.ColumnDefinitions>
+        <Border x:Name="DragBar" Grid.ColumnSpan="3" Background="Transparent" Margin="0,0,90,0">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Ellipse x:Name="Signal" Width="5" Height="5" Fill="#8CE3FF" Margin="0,0,10,0"/>
+            <TextBlock Text="D E P A R T M E N T   O F   P R E C R I M E" Foreground="#A8D4E8" FontSize="10"/>
+          </StackPanel>
+        </Border>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button x:Name="Minimize" Content="—" Width="38" Height="32" Padding="8,0" FontSize="16" AutomationProperties.Name="Minimize launcher"/>
+          <Button x:Name="Close" Content="×" Width="38" Height="32" Padding="8,0" FontSize="22" AutomationProperties.Name="Close launcher"/>
+        </StackPanel>
+        <Border Grid.Row="1" Padding="4" Background="{StaticResource Metal}">
+          <Border BorderBrush="#071B2C" BorderThickness="3" Background="#071B2C">
+            <Image x:Name="Cover" Stretch="Uniform" AutomationProperties.Name="Minority Report Everybody Runs: Precog Edition cover art"/>
+          </Border>
+        </Border>
+        <Grid Grid.Row="1" Grid.Column="2">
+          <Grid.RowDefinitions><RowDefinition Height="154"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+            <StackPanel.Effect><DropShadowEffect Color="#00040E" ShadowDepth="3" BlurRadius="3"/></StackPanel.Effect>
+            <TextBlock Text="MINORITY REPORT" FontFamily="Georgia" FontSize="35" HorizontalAlignment="Center">
+              <TextBlock.Foreground><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="White"/><GradientStop Color="#A2BAD1" Offset="0.46"/><GradientStop Color="#F4F8FC" Offset="0.51"/><GradientStop Color="#8BA5C0" Offset="1"/></LinearGradientBrush></TextBlock.Foreground>
+            </TextBlock>
+            <TextBlock Text="E V E R Y B O D Y   R U N S" FontFamily="Georgia" FontSize="14" HorizontalAlignment="Center" Margin="0,7,0,0" Foreground="#D0E4EE"/>
+            <TextBlock Text="P R E C O G   E D I T I O N" FontSize="17" HorizontalAlignment="Center" Margin="0,18,0,0" Foreground="#92DFFF"/>
+          </StackPanel>
+          <Border Grid.Row="1" Background="{StaticResource Metal}" Padding="5,5,7,7">
+            <Border Background="#031125" BorderBrush="#081B32" BorderThickness="2" Padding="3">
+              <Border Background="{StaticResource Glass}" BorderBrush="#67C5ED" BorderThickness="1,3,1,1" Padding="20,16">
+                <Grid>
+                  <Grid.RowDefinitions><RowDefinition Height="24"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                  <Grid IsHitTestVisible="False">
+                    <TextBlock Text="[ PRECOG INTERFACE ]" FontFamily="Consolas" FontSize="10" Foreground="#8ACDE9"/>
+                    <TextBlock Text="●  ONLINE" HorizontalAlignment="Right" FontSize="10" Foreground="#A3DCEF"/>
+                  </Grid>
+                  <ScrollViewer x:Name="HomeScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel x:Name="Home" VerticalAlignment="Center">
+                    <TextBlock Text="MAIN MENU" FontSize="28" FontWeight="Bold" Margin="20,0,0,22">
+                      <TextBlock.Effect><DropShadowEffect Color="Black" ShadowDepth="3" BlurRadius="0"/></TextBlock.Effect>
+                    </TextBlock>
+                    <Button x:Name="Play" Content="INSTALL GAME" Foreground="#F4F58A" FontSize="28" Height="64"/>
+                    <ProgressBar x:Name="SetupProgress" Height="5" Margin="20,8,20,12" Foreground="#98DFF8" Background="#18385A" Visibility="Collapsed" IsIndeterminate="True"/>
+                    <Button x:Name="CancelSetup" Content="CANCEL INSTALLATION" Visibility="Collapsed"/>
+                    <Button x:Name="Options" Content="OPTIONS"/>
+                    <Button x:Name="Updates" Content="CHECK FOR UPDATES"/>
+                    <Button x:Name="Saves" Content="SAVE FILES"/>
+                    <Button x:Name="Files" Content="GAME FOLDER"/>
+                  </StackPanel>
+                  </ScrollViewer>
+                  <ScrollViewer x:Name="HelpScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
+                    <StackPanel x:Name="Help" Visibility="Collapsed" Margin="0,8,4,8">
+                      <TextBlock Text="HD TEXTURES" FontSize="26" FontWeight="Bold" Foreground="#F4F58A" Margin="0,0,0,20"/>
+                      <TextBlock Text="Install your Precog Edition HD texture pack." TextWrapping="Wrap" FontSize="17" LineHeight="25" Margin="0,0,0,12"/>
+                      <TextBlock Text="Choose the downloaded ZIP. Close the game before installing. Your current textures are backed up automatically." TextWrapping="Wrap" FontSize="14" LineHeight="23" Foreground="#B9D5E5" Margin="0,0,0,24"/>
+                      <Button x:Name="InstallTextures" Content="INSTALL HD TEXTURES" FontSize="22" Height="64" AutomationProperties.Name="Install HD textures from ZIP"/>
+                      <ProgressBar x:Name="InstallProgress" Height="5" Margin="0,8,0,12" Foreground="#98DFF8" Background="#18385A" Visibility="Collapsed" IsIndeterminate="True"/>
+                      <Button x:Name="CancelInstall" Content="CANCEL" Visibility="Collapsed"/>
+                      <Button x:Name="Back" Content="BACK"/>
+                    </StackPanel>
+                  </ScrollViewer>
+                  <Border Grid.Row="2" BorderBrush="#507AA1BB" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,12,0,0">
+                    <TextBlock x:Name="Status" Text="Checking installation…" TextWrapping="Wrap" FontSize="12" LineHeight="18" Foreground="#B2DAED" AutomationProperties.LiveSetting="Polite"/>
+                  </Border>
+                </Grid>
+              </Border>
+            </Border>
+          </Border>
+        </Grid>
+        <TextBlock Grid.Row="2" VerticalAlignment="Bottom" Text="PRECRIME DIVISION  /  WASHINGTON, D.C." Foreground="#82AEC4" FontSize="9"/>
+        <TextBlock Grid.Row="2" Grid.Column="2" VerticalAlignment="Bottom" HorizontalAlignment="Right" Text="HD RESTORATION IN PROGRESS" Foreground="#82AEC4" FontSize="9"/>
+      </Grid>
+    </Grid>
+  </Border>
+</Window>

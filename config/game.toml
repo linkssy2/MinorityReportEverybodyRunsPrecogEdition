@@ -1,0 +1,1157 @@
+# Recompiler input for default.xbe, written by xbe_symbols
+
+[xbe]
+path = "assets/default.xbe"
+title = 0x41560014
+entry = 0x1DF4F6
+xdk = 4831
+out = "generated/game"
+partitions = 64
+code_sections = [".text", "D3D", "D3DX", "XGRPH", "DSOUND", "XMV", "XPP"]
+library = "MinorityReport.dll"  # <exe>.dll, which the executable delay loads
+
+# extra entry points
+[functions]
+# Native panel action entry, also reached by an original tail jump from 1BF020.
+0x001BCE70 = "storage_panel_action"
+# CRT initializer table 0x294EE0..0x294EEC, called by 0x1E033C.
+0x001F6302 = "crt_initialize_stdio"
+
+# Lens-flare entity draw only; jump before its prologue to its RET 12.
+[[hook]]
+at = 0x0018E4D0
+call = "MinorityHideLensFlare"
+on_true = 0x0018E7C2
+
+# Ceiling glare is a separate LIGHT_GLOW entity with its own queued draw.
+[[hook]]
+at = 0x0019FF20
+call = "MinorityHideLensFlare"
+on_true = 0x001A0031
+
+[[hook]]
+at = 0x001E58CA
+call = "MinorityAmbientOcclusionWorldPass"
+
+# Ordinary shoulder melee: use native fractional quaternion sampling, without changing clocks.
+[[hook]]
+at = 0x001324D7
+call = "MinorityShoulderCombatInterpolate"
+on_true = 0x0013254C
+
+# Shoulder controls use a separate, explicit target-lock press.
+[[hook]]
+at = 0x0019B695
+call = "MinorityShoulderHideFootMarker"
+on_true = 0x0019B69D
+
+[[hook]]
+at = 0x001EB9F0
+call = "MinorityShoulderHighlightReset"
+
+[[hook]]
+at = 0x001ED2DA
+call = "MinorityShoulderHighlightTag"
+
+[[hook]]
+at = 0x001E58B9
+call = "MinorityShoulderHighlightBegin"
+
+[[hook]]
+at = 0x001E58BC
+call = "MinorityShoulderHighlightEnd"
+
+[[hook]]
+at = 0x001E58D8
+call = "MinorityShoulderHighlightBegin"
+
+[[hook]]
+at = 0x001E58DB
+call = "MinorityShoulderHighlightEnd"
+
+[[hook]]
+at = 0x001E58E4
+call = "MinorityShoulderHighlightFinish"
+
+[[hook]]
+at = 0x001E7261
+call = "MinorityShoulderHighlightPrimaryEnd"
+
+[[hook]]
+at = 0x00057100
+call = "MinorityShoulderFireHeld"
+on_true = 0x0005714D
+
+[[hook]]
+at = 0x00057150
+call = "MinorityShoulderFireEdge"
+on_true = 0x0005716F
+
+[[hook]]
+at = 0x00054232
+call = "MinorityShoulderLockFrame"
+
+[[hook]]
+at = 0x00054234
+call = "MinorityShoulderFireFrame"
+
+[[hook]]
+at = 0x000580BE
+call = "MinorityShoulderFireRequest"
+
+[[hook]]
+at = 0x0005A8A9
+call = "MinorityShoulderLockMelee"
+on_true = 0x0005A92F
+
+[[hook]]
+at = 0x0005A5F3
+call = "MinorityShoulderLockCandidate"
+on_true = 0x0005A839
+
+[[hook]]
+at = 0x0005A444
+call = "MinorityShoulderLockMembership"
+
+[[hook]]
+at = 0x0005A813
+call = "MinorityShoulderLockDistance"
+
+[[hook]]
+at = 0x0005B0FA
+call = "MinorityShoulderLockFirearm"
+on_true = 0x0005B3F4
+
+[[hook]]
+at = 0x000599B4
+call = "MinorityShoulderLockGunReady"
+on_true = 0x000599BA
+
+[[hook]]
+at = 0x00059B27
+call = "MinorityShoulderLockGunList"
+
+[[hook]]
+at = 0x00059C00
+call = "MinorityShoulderLockGunCandidate"
+on_true = 0x00059C10
+
+[[hook]]
+at = 0x0005A193
+call = "MinorityShoulderLockGunDistance"
+
+[[hook]]
+at = 0x00056385
+call = "MinorityShoulderLockFreeAllocation"
+on_true = 0x00056398
+
+# Direct projectile head hits modify damage before the native resistance/shield pipeline.
+[[hook]]
+at = 0x000C39E8
+call = "MinorityHeadshotBegin"
+
+[[hook]]
+at = 0x000BE0DA
+call = "MinorityHeadshotDamage"
+
+[[hook]]
+at = 0x000C39ED
+call = "MinorityHeadshotEnd"
+
+# Read-only diagnostics; inactive unless MR_TIMING_TRACE=1.
+[[hook]]
+at = 0x00038E6A
+call = "MinorityTimingRaw"
+
+[[hook]]
+at = 0x001D6380
+call = "MinorityTimingAccepted"
+
+[[hook]]
+at = 0x00023810
+call = "MinorityTimingWorld"
+
+# Restore cosmetic Nicki bones before simulation; apply only after world animation/physics.
+[[hook]]
+at = 0x00023813
+call = "MinorityNickiPoseBegin"
+
+[[hook]]
+at = 0x000244B2
+call = "MinorityNickiPoseEnd"
+
+# Original zero-divisor branch skips the title wait; host cap owns selected FPS pacing.
+[[hook]]
+at = 0x001E559C
+call = "MinorityPacingDivisor"
+
+# Read-only door/actor progression diagnostics; inactive unless MR_PROGRESSION_TRACE=1.
+[[hook]]
+at = 0x00062410
+call = "MinorityProgressionEmit"
+
+[[hook]]
+at = 0x00062350
+call = "MinorityProgressionDeliver"
+
+[[hook]]
+at = 0x00065F33
+call = "MinorityProgressionDoor"
+
+[[hook]]
+at = 0x0006D4B6
+call = "MinorityProgressionActor"
+
+# Read-only route construction/completion diagnostics for door-event replays.
+[[hook]]
+at = 0x000F13DA
+call = "MinorityProgressionPathBuilt"
+
+[[hook]]
+at = 0x000F0B14
+call = "MinorityProgressionPathSample"
+
+[[hook]]
+at = 0x000F0F44
+call = "MinorityProgressionPathFinish"
+
+[[hook]]
+at = 0x000CC1A0
+call = "MinorityProgressionWaypointEnd"
+
+# Preserve the latest valid opening intent at both restaurant encounter gates.
+[[hook]]
+at = 0x000647EE
+call = "MinorityRestaurantGateReentry"
+
+[[hook]]
+at = 0x000600DC
+call = "MinorityRestaurantGateCompleted"
+
+[[hook]]
+at = 0x000623C2
+call = "MinorityRestaurantGateLateEnable"
+on_true = 0x000623E6
+
+[[hook]]
+at = 0x0007B9C0
+call = "MinorityRestaurantGateReset"
+
+[[hook]]
+at = 0xA1560
+call = "MinorityMenuSurface"
+
+[[hook]]
+at = 0x9D970
+call = "MinorityMenuExit"
+
+[[hook]]
+at = 0x9E010
+call = "MinorityMenuExit"
+
+[[hook]]
+at = 0x1C313E
+call = "MinorityMenuIdle"
+
+# Native Options rows use the title's own strings, action rows and navigation.
+[[hook]]
+at = 0x001BA863
+call = "MinorityOptionsBuild"
+
+[[hook]]
+at = 0x001BB8D0
+call = "MinorityOptionsActivate"
+on_true = 0x001BB907
+
+[[hook]]
+at = 0x001ABFA0
+call = "MinorityOptionsCover"
+on_true = 0x001ABFAB
+
+[[hook]]
+at = 0x001AC03A
+call = "MinorityOptionsCover"
+on_true = 0x001AC05D
+
+[[hook]]
+at = 0x001CCBE0
+call = "MinorityOptionsSelector"
+on_true = 0x001CCBEC
+
+[[hook]]
+at = 0x001BF0F9
+call = "MinorityMenuPointer"
+
+[[hook]]
+at = 0x001C414A
+call = "MinorityStartupKey"
+
+[[hook]]
+at = 0x001C310E
+call = "MinorityStoryIntroKey"
+
+[[hook]]
+at = 0x001C498E
+call = "MinorityPauseEscape"
+on_true = 0x001C4A07
+
+[[hook]]
+at = 0x001BFF68
+call = "MinorityDialogPointer"
+
+[[hook]]
+at = 0x001BFD55
+call = "MinorityStorageDialogPointer"
+
+[[hook]]
+at = 0x001BF403
+call = "MinorityPanelPointer"
+
+# Keyboard/mouse footer glyphs use the original text layout; controller prompts remain optional.
+[[hook]]
+at = 0x001ABF10
+call = "MinorityMenuPromptRender"
+
+[[hook]]
+at = 0x001C0C68
+call = "MinorityMenuPromptIcon"
+on_true = 0x001C0C8E
+
+# Optional current-level persistence: retain native solvers and resume cleanup when disabled.
+[[hook]]
+at = 0x0006DF6F
+call = "MinorityWindowDeathfall"
+on_true = 0x0006DFF0
+
+[[hook]]
+at = 0x000116BE
+call = "MinorityKeepCorpse"
+on_true = 0x00011875
+
+[[hook]]
+at = 0x0005CA7E
+call = "MinorityKeepProp"
+on_true = 0x0005CBA2
+
+# Read-only accepted hero/ragdoll contact evidence, enabled by MR_PHYSICS_TRACE=1.
+[[hook]]
+at = 0x00151F85
+call = "MinorityPhysicsContact"
+
+# Complete root-cache omissions and supply the hero's authored limb capsules.
+[[hook]]
+at = 0x00156FD1
+call = "MinorityHeroRagdoll"
+[[hook]]
+at = 0x0014BFC5
+call = "MinorityPhysicsResponse"
+[[hook]]
+at = 0x00156DF1
+call = "MinorityPhysicsGeometry"
+[[hook]]
+at = 0x00156AB7
+call = "MinorityAuthoredCapsule"
+# Resolve residual player/body overlap after the native bone simulation.
+[[hook]]
+at = 0x00024403
+call = "MinorityHeroBodyBlock"
+[[hook]]
+at = 0x0001DCC3
+call = "MinorityRagdollHeroShape"
+[[hook]]
+at = 0x0001DCE1
+call = "MinorityRagdollBodyShape"
+[[hook]]
+at = 0x0001DE36
+call = "MinorityRagdollImmovable"
+[[hook]]
+at = 0x0001DF63
+call = "MinorityRagdollCollisionEvent"
+on_true = 0x0001DFD1
+# Complete the original hero capsule's first-endpoint contact while retaining
+# native overlap, normal and solver behavior for registered active ragdolls.
+[[hook]]
+at = 0x00156C22
+call = "MinorityHeroLowerCap"
+on_true = 0x00156C2A
+
+# Expand the one native prop solver at startup, so live persistence toggles are safe.
+[[hook]]
+at = 0x0015BC25
+call = "MinorityPhysicsPool"
+[[hook]]
+at = 0x0015BC33
+call = "MinorityPhysicsPool"
+[[hook]]
+at = 0x0015BC44
+call = "MinorityPhysicsPool"
+[[hook]]
+at = 0x0015BC55
+call = "MinorityPhysicsPool"
+[[hook]]
+at = 0x0015BC66
+call = "MinorityPhysicsEvents"
+[[hook]]
+at = 0x0015BC8A
+call = "MinorityPhysicsPoolsReady"
+# Original event append lacked the capacity check already present on constraints.
+[[hook]]
+at = 0x0015A158
+call = "MinorityPhysicsEventFull"
+on_true = 0x0015A1B3
+
+# Normal hero chase camera only; authored FOV feeds original projection/culling.
+[[hook]]
+at = 0x00047781
+call = "MinorityGameplayFov"
+
+# Optional camera-led shoulder controls through the original collision/look-at.
+[[hook]]
+at = 0x00043FD7
+call = "MinorityShoulderArmedCamera"
+on_true = 0x00043FE5
+
+[[hook]]
+at = 0x0004335E
+call = "MinorityShoulderPosition"
+
+# Native collision result2 requests a cinematic-style one-second transition.
+# Keep the active shoulder view while retaining the corrected collision position.
+[[hook]]
+at = 0x0004350D
+call = "MinorityShoulderCollisionTransition"
+on_true = 0x00043534
+
+[[hook]]
+at = 0x000438AE
+call = "MinorityShoulderPublish"
+
+[[hook]]
+at = 0x000438B3
+call = "MinorityShoulderLook"
+
+[[hook]]
+at = 0x000438C3
+call = "MinorityShoulderLookDone"
+
+[[hook]]
+at = 0x00043A2A
+call = "MinorityShoulderCornerReset"
+on_true = 0x00043A41
+
+[[hook]]
+at = 0x0004ED40
+call = "MinorityShoulderFadeBegin"
+
+[[hook]]
+at = 0x0004F144
+call = "MinorityShoulderFadeEnd"
+
+# Keep movement camera-relative and feed native directional locomotion animation.
+[[hook]]
+at = 0x0003EDE3
+call = "MinorityShoulderMovementBasis"
+
+[[hook]]
+at = 0x0010FD8F
+call = "MinorityShoulderLocomotionFacing"
+
+[[hook]]
+at = 0x001108EB
+call = "MinorityShoulderLocomotionSnap"
+on_true = 0x00110911
+
+[[hook]]
+at = 0x00110383
+call = "MinorityShoulderLocomotionTurn"
+
+# Stable carrying faces the shoulder view; native turn rate and timing remain.
+[[hook]]
+at = 0x0011FA32
+call = "MinorityShoulderCarryFacing"
+
+# Shoulder jump steering preserves the original command and airborne velocity.
+[[hook]]
+at = 0x00118D47
+call = "MinorityShoulderJumpCapture"
+
+[[hook]]
+at = 0x00118DF4
+call = "MinorityShoulderJumpSnap"
+on_true = 0x00118E74
+
+[[hook]]
+at = 0x0011A3B1
+call = "MinorityShoulderJumpFacing"
+
+# Scoped directional clip selection; original selector supplies fallback and ownership.
+[[hook]]
+at = 0x001103A0
+call = "MinorityShoulderAnimationRefresh"
+[[hook]]
+at = 0x00110A7A
+call = "MinorityShoulderAnimationBegin"
+[[hook]]
+at = 0x00110A7F
+call = "MinorityShoulderAnimationEnd"
+[[hook]]
+at = 0x00106FA6
+call = "MinorityShoulderAnimationSelect"
+on_true = 0x00106FAB
+
+# Select private unarmed arm-motion variants without changing the native footwork.
+[[hook]]
+at = 0x000A2C40
+call = "MinorityShoulderUnarmedWorldEnded"
+
+[[hook]]
+at = 0x00108816
+call = "MinorityShoulderUnarmedPlaybackRequired"
+on_true = 0x001088AE
+
+[[hook]]
+at = 0x0002B9C0
+call = "MinorityShoulderUnarmedPlayback"
+
+[[hook]]
+at = 0x0002BA74
+call = "MinorityShoulderUnarmedPlaybackChanged"
+on_true = 0x0002BAE8
+
+# Keep directional keyboard footwork in step with the existing forward gait.
+[[hook]]
+at = 0x0010F7EA
+call = "MinorityShoulderDirectionalClock"
+
+# Steer shoulder root motion before native displacement and collision bookkeeping.
+[[hook]]
+at = 0x0013069D
+call = "MinorityShoulderRunRootSingle"
+[[hook]]
+at = 0x001311DB
+call = "MinorityShoulderRunRootBlend"
+
+# The optional procedural controller can be absent during a melee update.
+[[hook]]
+at = 0x001170F2
+call = "MinorityMeleeMissingProcedural"
+on_true = 0x00117112
+
+# Ordinary melee follows the view cone; special attacks keep their native path.
+[[hook]]
+at = 0x0005A92A
+call = "MinorityShoulderMeleeAim"
+[[hook]]
+at = 0x0005A5BF
+call = "MinorityShoulderMeleeCone"
+[[hook]]
+at = 0x00055B94
+call = "MinorityShoulderMeleeCommand"
+[[hook]]
+at = 0x00114AB9
+call = "MinorityShoulderMeleeTurn"
+[[hook]]
+at = 0x00114AFC
+call = "MinorityShoulderMeleeTurn"
+[[hook]]
+at = 0x00114ABE
+call = "MinorityShoulderMeleeTurnDone"
+[[hook]]
+at = 0x00114B01
+call = "MinorityShoulderMeleeTurnDone"
+
+# Retain a tapped ordinary strike while native locomotion turns into alignment.
+[[hook]]
+at = 0x00109A50
+call = "MinorityShoulderMeleePrepare"
+[[hook]]
+at = 0x00110004
+call = "MinorityShoulderMeleeDefer"
+on_true = 0x00110034
+
+# Native gun commands use the shoulder view ray; only that ray excludes its owner.
+[[hook]]
+at = 0x0005793A
+call = "MinorityShoulderGunDirection"
+[[hook]]
+at = 0x000579B6
+call = "MinorityShoulderGunPoint"
+[[hook]]
+at = 0x000576B1
+call = "MinorityShoulderGunTarget"
+[[hook]]
+at = 0x001475FC
+call = "MinorityShoulderAimExcludeHero"
+on_true = 0x00147762
+[[hook]]
+at = 0x0011033E
+call = "MinorityShoulderGunFacing"
+[[hook]]
+at = 0x0011035F
+call = "MinorityShoulderCrouchTurnPermission"
+[[hook]]
+at = 0x00110388
+call = "MinorityShoulderNormalTurnPose"
+[[hook]]
+at = 0x0010C581
+call = "MinorityShoulderBlockFacing"
+on_true = 0x0010C7AF
+[[hook]]
+at = 0x0010C7B3
+call = "MinorityShoulderBlockTurnPose"
+
+# One ammo pickup on first corpse registration for armed NPCs and BOT1 robots.
+[[hook]]
+at = 0x000119B3
+call = "MinorityEnemyAmmoDrop"
+
+# Translate native tutorial and combat-sequence icons at their shared enqueue path.
+[[hook]]
+at = 0x001CDB50
+call = "MinorityInputPrompt"
+on_true = 0x001CDCAC
+
+[[hook]]
+at = 0x001CD5F0
+call = "MinorityPcDialogIcon"
+on_true = 0x001CD6B3
+
+[[hook]]
+at = 0x001CDD30
+call = "MinorityPcTutorial"
+on_true = 0x001CDEB0
+
+# Merge logical PC actions before native edges, independent of pad preset.
+[[hook]]
+at = 0x00050102
+call = "MinorityPcActions"
+
+[[hook]]
+at = 0x000501AC
+call = "MinorityPcActions"
+
+[[hook]]
+at = 0x00050255
+call = "MinorityPcActions"
+
+[[hook]]
+at = 0x00050300
+call = "MinorityPcActions"
+
+# PC wheel includes holstered hand-to-hand in the native weapon ring.
+[[hook]]
+at = 0x00057AD4
+call = "MinorityPcWeaponCycle"
+
+[[hook]]
+at = 0x00057B43
+call = "MinorityPcWeaponCycleStart"
+
+# Separate PC block and grab through the original normal combat decisions.
+[[hook]]
+at = 0x00054405
+call = "MinorityPcBlockPress"
+on_true = 0x00054494
+
+[[hook]]
+at = 0x00054494
+call = "MinorityPcGrabNoBlock"
+on_true = 0x000544C9
+
+[[hook]]
+at = 0x000544E8
+call = "MinorityPcBlockHeld"
+
+# Bounded MR_CAMERA_TRACE-only grab request diagnostics; native behavior unchanged.
+[[hook]]
+at = 0x0005839F
+call = "MinorityPcGrabQueryTrace"
+
+[[hook]]
+at = 0x000583D0
+call = "MinorityPcGrabRequestTrace"
+
+# Explicit shoulder grab target, scoped to one native normal-grab request.
+[[hook]]
+at = 0x0005440D
+call = "MinorityPcGrabTarget"
+on_true = 0x0005441D
+
+[[hook]]
+at = 0x0005832B
+call = "MinorityPcGrabRequestTarget"
+
+# Automatically use the existing PC save backend through original menu actions.
+[[hook]]
+at = 0x001BF400
+call = "MinorityStorageSelect"
+
+[[hook]]
+at = 0x001C010C
+call = "MinorityStorageLoadReady"
+on_true = 0x001BFDC0
+
+[[hook]]
+at = 0x001BFDF4
+call = "MinorityStorageSlotsReady"
+on_true = 0x001BFDE8
+
+[[hook]]
+at = 0x001BDD81
+call = "MinorityStorageBack"
+
+# Reversible PC roster eligibility; original rows, selection and save preferences.
+[[hook]]
+at = 0x001B6F90
+call = "MinorityHeroesBegin"
+
+[[hook]]
+at = 0x001B6FF4
+call = "MinorityHeroesEligible"
+
+[[hook]]
+at = 0x001B7045
+call = "MinorityHeroesEligible"
+
+[[hook]]
+at = 0x001B7096
+call = "MinorityHeroesEligible"
+
+[[hook]]
+at = 0x001B70E7
+call = "MinorityHeroesEligible"
+
+[[hook]]
+at = 0x001B7138
+call = "MinorityHeroesEligible"
+
+[[hook]]
+at = 0x001B7189
+call = "MinorityHeroesEligible"
+
+[[hook]]
+at = 0x001B71DA
+call = "MinorityHeroesEligible"
+
+[[hook]]
+at = 0x001B722B
+call = "MinorityHeroesEligible"
+
+[[hook]]
+at = 0x001B727C
+call = "MinorityHeroesEligible"
+
+[[hook]]
+at = 0x001B72CD
+call = "MinorityHeroesEligible"
+
+[[hook]]
+at = 0x001BC02E
+call = "MinorityHeroesRefresh"
+
+[[hook]]
+at = 0x001BC3E3
+call = "MinorityHeroesHighlight"
+
+# Conserved shoulder-mode magazines, manual reload transaction and native HUD.
+[[hook]]
+at = 0x00057E52
+call = "MinorityWeaponKeepSelectedEmpty"
+on_true = 0x00057E91
+
+[[hook]]
+at = 0x00056F9F
+call = "MinorityWeaponKeepStowedEmpty"
+on_true = 0x00056FEA
+
+[[hook]]
+at = 0x00038370
+call = "MinorityWeaponSaveEmpty"
+on_true = 0x00038372
+
+[[hook]]
+at = 0x000580AF
+call = "MinorityWeaponMagazineFrame"
+
+[[hook]]
+at = 0x000580ED
+call = "MinorityWeaponMagazineUnavailable"
+on_true = 0x0005826E
+
+[[hook]]
+at = 0x000EA25D
+call = "MinorityWeaponMagazineEmpty"
+on_true = 0x000EA283
+
+[[hook]]
+at = 0x000E7630
+call = "MinorityWeaponAmmoChanged"
+
+[[hook]]
+at = 0x0010BA7F
+call = "MinorityWeaponReloadAccepted"
+
+[[hook]]
+at = 0x0012D69A
+call = "MinorityWeaponReloadVariant"
+
+[[hook]]
+at = 0x0012D6A9
+call = "MinorityWeaponReloadStarted"
+
+[[hook]]
+at = 0x0012D7D3
+call = "MinorityWeaponReloadCompleted"
+
+[[hook]]
+at = 0x00129490
+call = "MinorityWeaponReloadEnded"
+
+[[hook]]
+at = 0x000EAA90
+call = "MinorityWeaponMagazineDestroyed"
+
+[[hook]]
+at = 0x000EA2C0
+call = "MinorityWeaponMagazineDestroyed"
+
+[[hook]]
+at = 0x001CC0FB
+call = "MinorityWeaponAmmoHud"
+
+[[hook]]
+at = 0x001CC800
+call = "MinorityUnarmedWeaponHud"
+on_true = 0x001CC90B
+
+# Keep the shoulder pose stable while native projectiles converge on the view ray.
+[[hook]]
+at = 0x0001601B
+call = "MinorityShoulderProjectileAim"
+
+[[hook]]
+at = 0x000119BA
+call = "MinorityRobotCorpsePhysics"
+
+[[hook]]
+at = 0x001415E0
+call = "MinorityRobotPhysicsAllocationFailed"
+on_true = 0x00141618
+
+[[hook]]
+at = 0x0002B9C1
+call = "MinorityWeaponReloadPlayback"
+
+[[hook]]
+at = 0x0012D79D
+call = "MinorityWeaponReloadPose"
+on_true = 0x0012D7AE
+
+# functions the host replaces or calls by name, 0 where the image has none
+[symbols]
+_CIacos                                              = 0x1F346C
+_CIasin                                              = 0x1F3DFC
+accept                                               = 0
+bind                                                 = 0
+BinkDoFrame                                          = 0
+BinkGetSummary                                       = 0
+BinkNextFrame                                        = 0
+BinkWait                                             = 0
+CDevice_KickOff                                      = 0x20AD10
+CDirectSoundStream_AddRef                            = 0x24CCB9
+CDirectSoundStream_Discontinuity                     = 0x24CDB5
+CDirectSoundStream_Flush                             = 0x24CE02
+CDirectSoundStream_FlushEx                           = 0x24CF68
+CDirectSoundStream_GetInfo                           = 0x24CD4E
+CDirectSoundStream_GetStatus                         = 0x24CE4F
+CDirectSoundStream_Pause                             = 0x24CF17
+CDirectSoundStream_Process                           = 0x24CEA0
+CDirectSoundStream_Release                           = 0x24CD00
+CDirectSoundStream_SetFilter                         = 0
+CDirectSoundStream_SetFormat                         = 0
+CDirectSoundStream_SetFrequency                      = 0
+CDirectSoundStream_SetHeadroom                       = 0
+CDirectSoundStream_SetI3DL2Source                    = 0
+CDirectSoundStream_SetMaxDistance                    = 0
+CDirectSoundStream_SetMinDistance                    = 0
+CDirectSoundStream_SetMixBins                        = 0x24D0E5
+CDirectSoundStream_SetMixBinVolumes                  = 0
+CDirectSoundStream_SetPosition                       = 0
+CDirectSoundStream_SetVelocity                       = 0
+CDirectSoundStream_SetVolume                         = 0x24D093
+closesocket                                          = 0
+connect                                              = 0
+crt_acos                                             = 0x1F3489
+crt_asin                                             = 0x1F3E19
+crt_atan                                             = 0
+crt_cos                                              = 0
+crt_log                                              = 0
+crt_log10                                            = 0
+crt_pow                                              = 0
+crt_sin                                              = 0
+crt_sqrt                                             = 0
+crt_tan                                              = 0
+D3D_BlockOnNonSurfaceResource                        = 0x20B260
+D3D_BlockOnResource                                  = 0x20B1E0
+D3D_BlockOnTime                                      = 0x20AEB0
+D3D_InitDefaultState                                 = 0x20CAA0
+D3D_InternalAddRef                                   = 0x20A740
+D3D_InternalRelease                                  = 0x20A970
+D3D_KickOffAndWaitForIdle                            = 0x20B1C0
+D3D_MakeRequestedSpace                               = 0x20AFF0
+D3D_SetFence                                         = 0x20AE00
+D3DDevice_Begin                                      = 0x20A590
+D3DDevice_BeginPush                                  = 0x20B2A0
+D3DDevice_BlockOnFence                               = 0
+D3DDevice_BlockUntilVerticalBlank                    = 0x2090F0
+D3DDevice_Clear                                      = 0x20DBF0
+D3DDevice_CopyRects                                  = 0x209490
+D3DDevice_CreatePixelShader                          = 0
+D3DDevice_CreateVertexShader                         = 0x208260
+D3DDevice_DeletePixelShader                          = 0
+D3DDevice_DeleteVertexShader                         = 0x208930
+D3DDevice_DrawIndexedVertices                        = 0x20A280
+D3DDevice_DrawVertices                               = 0x20A1E0
+D3DDevice_DrawVerticesUP                             = 0x20A080
+D3DDevice_EnableOverlay                              = 0
+D3DDevice_End                                        = 0x20A5D0
+D3DDevice_EndPush                                    = 0x20AD00
+D3DDevice_FlushVertexCache                           = 0
+D3DDevice_GetBackBuffer2                             = 0x209320
+D3DDevice_GetDepthStencilSurface2                    = 0
+D3DDevice_GetRasterStatus                            = 0x209370
+D3DDevice_GetRenderTarget2                           = 0
+D3DDevice_GetTile                                    = 0
+D3DDevice_GetVertexShaderFunction                    = 0
+D3DDevice_InsertFence                                = 0
+D3DDevice_IsFencePending                             = 0
+D3DDevice_LightEnable                                = 0
+D3DDevice_LoadVertexShader                           = 0x2086A0
+D3DDevice_LoadVertexShaderProgram                    = 0x208700
+D3DDevice_MakeSpace                                  = 0x20B170
+D3DDevice_PersistDisplay                             = 0
+D3DDevice_Release                                    = 0
+D3DDevice_Reset                                      = 0
+D3DDevice_RunPushBuffer                              = 0
+D3DDevice_SelectVertexShader                         = 0x208770
+D3DDevice_SetFlickerFilter                           = 0x209120
+D3DDevice_SetGammaRamp                               = 0x208EC0
+D3DDevice_SetIndices                                 = 0x209B00
+D3DDevice_SetLight                                   = 0
+D3DDevice_SetMaterial                                = 0
+D3DDevice_SetPalette                                 = 0x209A70
+D3DDevice_SetPixelShader                             = 0x2139A0
+D3DDevice_SetPixelShaderConstant                     = 0x213BA0
+D3DDevice_SetRenderState_BackFillMode                = 0x206BB0
+D3DDevice_SetRenderState_CullMode                    = 0x206840
+D3DDevice_SetRenderState_DoNotCullUncompressed       = 0x207B60
+D3DDevice_SetRenderState_Dxt1NoiseEnable             = 0x206A00
+D3DDevice_SetRenderState_EdgeAntiAlias               = 0x206770
+D3DDevice_SetRenderState_FillMode                    = 0x206B60
+D3DDevice_SetRenderState_FogColor                    = 0x2067F0
+D3DDevice_SetRenderState_FrontFace                   = 0x2068B0
+D3DDevice_SetRenderState_LineWidth                   = 0x206990
+D3DDevice_SetRenderState_LogicOp                     = 0x206B00
+D3DDevice_SetRenderState_MultiSampleAntiAlias        = 0x207C00
+D3DDevice_SetRenderState_MultiSampleMask             = 0x207C80
+D3DDevice_SetRenderState_MultiSampleMode             = 0x207B80
+D3DDevice_SetRenderState_MultiSampleRenderTargetMode = 0x207BC0
+D3DDevice_SetRenderState_NormalizeNormals            = 0x2068F0
+D3DDevice_SetRenderState_OcclusionCullEnable         = 0x207A40
+D3DDevice_SetRenderState_PSTextureModes              = 0x2063E0
+D3DDevice_SetRenderState_RopZCmpAlwaysRead           = 0x207B20
+D3DDevice_SetRenderState_RopZRead                    = 0x207B40
+D3DDevice_SetRenderState_SampleAlpha                 = 0x207CD0
+D3DDevice_SetRenderState_ShadowFunc                  = 0x2067B0
+D3DDevice_SetRenderState_Simple                      = 0x206410
+D3DDevice_SetRenderState_StencilCullEnable           = 0x207AB0
+D3DDevice_SetRenderState_StencilEnable               = 0x207910
+D3DDevice_SetRenderState_StencilFail                 = 0x2079A0
+D3DDevice_SetRenderState_TextureFactor               = 0x206930
+D3DDevice_SetRenderState_TwoSidedLighting            = 0x206C10
+D3DDevice_SetRenderState_VertexBlend                 = 0x206C80
+D3DDevice_SetRenderState_YuvEnable                   = 0x207A10
+D3DDevice_SetRenderState_ZEnable                     = 0x207880
+D3DDevice_SetRenderStateNotInline                    = 0x206440
+D3DDevice_SetRenderTarget                            = 0x208EA0
+D3DDevice_SetRenderTargetFast                        = 0
+D3DDevice_SetScissors                                = 0x209DD0
+D3DDevice_SetScreenSpaceOffset                       = 0x209F70
+D3DDevice_SetShaderConstantMode                      = 0x2087F0
+D3DDevice_SetSoftDisplayFilter                       = 0x209170
+D3DDevice_SetStreamSource                            = 0x2085D0
+D3DDevice_SetTexture                                 = 0x2098C0
+D3DDevice_SetTextureStageStateNotInline              = 0x206ED0
+D3DDevice_SetTextureState_BorderColor                = 0x206E50
+D3DDevice_SetTextureState_BumpEnv                    = 0x206DE0
+D3DDevice_SetTextureState_ColorKeyColor              = 0x206E90
+D3DDevice_SetTextureState_TexCoordIndex              = 0x206CD0
+D3DDevice_SetTile                                    = 0
+D3DDevice_SetTransform                               = 0x208F50
+D3DDevice_SetVertexShader                            = 0x208A50
+D3DDevice_SetVertexShaderConstant1                   = 0x2083A0
+D3DDevice_SetVertexShaderConstant1Fast               = 0
+D3DDevice_SetVertexShaderConstant4                   = 0x208400
+D3DDevice_SetVertexShaderConstantNotInlineFast       = 0x2084B0
+D3DDevice_SetViewport                                = 0x209760
+D3DDevice_Swap                                       = 0x2135E0
+D3DDevice_SwitchTexture                              = 0
+D3DResource_BlockUntilNotBusy                        = 0
+D3DResource_IsBusy                                   = 0x20A8A0
+Direct3D_CreateDevice                                = 0x20B310
+DirectSoundCreate                                    = 0x24DFF4
+DirectSoundCreateBuffer                              = 0
+DirectSoundCreateStream                              = 0x24E03B
+DirectSoundDoWork                                    = 0x24D269
+DirectSoundUseFullHRTF                               = 0
+DirectSoundUseLightHRTF                              = 0
+getsockname                                          = 0
+getsockopt                                           = 0
+IDirectSound_CommitDeferredSettings                  = 0x24D55F
+IDirectSound_CommitEffectData                        = 0
+IDirectSound_CreateSoundBuffer                       = 0x24DE3A
+IDirectSound_DownloadEffectsImage                    = 0x24D137
+IDirectSound_EnableHeadphones                        = 0
+IDirectSound_GetEffectData                           = 0
+IDirectSound_GetOutputLevels                         = 0
+IDirectSound_GetSpeakerConfig                        = 0
+IDirectSound_Release                                 = 0x24C5F7
+IDirectSound_SetDistanceFactor                       = 0
+IDirectSound_SetDopplerFactor                        = 0
+IDirectSound_SetEffectData                           = 0
+IDirectSound_SetI3DL2Listener                        = 0x24DB04
+IDirectSound_SetMixBinHeadroom                       = 0
+IDirectSound_SetOrientation                          = 0
+IDirectSound_SetPosition                             = 0
+IDirectSound_SetRolloffFactor                        = 0
+IDirectSound_SetVelocity                             = 0
+IDirectSound_SynchPlayback                           = 0x24D15E
+IDirectSoundBuffer_GetCurrentPosition                = 0
+IDirectSoundBuffer_GetStatus                         = 0x24D20A
+IDirectSoundBuffer_Lock                              = 0
+IDirectSoundBuffer_Pause                             = 0
+IDirectSoundBuffer_Play                              = 0x24D1AE
+IDirectSoundBuffer_Release                           = 0x24C60D
+IDirectSoundBuffer_SetAllParameters                  = 0
+IDirectSoundBuffer_SetBufferData                     = 0x24DB24
+IDirectSoundBuffer_SetCurrentPosition                = 0x24D226
+IDirectSoundBuffer_SetEG                             = 0
+IDirectSoundBuffer_SetFilter                         = 0
+IDirectSoundBuffer_SetFormat                         = 0
+IDirectSoundBuffer_SetFrequency                      = 0x24D577
+IDirectSoundBuffer_SetHeadroom                       = 0
+IDirectSoundBuffer_SetI3DL2Source                    = 0
+IDirectSoundBuffer_SetLoopRegion                     = 0x24D1EA
+IDirectSoundBuffer_SetMaxDistance                    = 0
+IDirectSoundBuffer_SetMinDistance                    = 0
+IDirectSoundBuffer_SetMixBins                        = 0x24D192
+IDirectSoundBuffer_SetMixBinVolumes                  = 0
+IDirectSoundBuffer_SetOutputBuffer                   = 0
+IDirectSoundBuffer_SetPlayRegion                     = 0
+IDirectSoundBuffer_SetPosition                       = 0
+IDirectSoundBuffer_SetRolloffCurve                   = 0
+IDirectSoundBuffer_SetVelocity                       = 0
+IDirectSoundBuffer_SetVolume                         = 0x24D176
+IDirectSoundBuffer_Stop                              = 0x24D1D2
+IDirectSoundBuffer_StopEx                            = 0
+IDirectSoundBuffer_Unlock                            = 0
+IDirectSoundStream_SetEG                             = 0
+ioctlsocket                                          = 0
+listen                                               = 0
+Lock2DSurface                                        = 0x20C4B0
+recv                                                 = 0
+recvfrom                                             = 0
+select                                               = 0
+send                                                 = 0
+sendto                                               = 0
+setsockopt                                           = 0
+shutdown                                             = 0
+socket                                               = 0
+WSACancelOverlappedIO                                = 0
+WSAGetLastError                                      = 0
+WSAGetOverlappedResult                               = 0
+WSARecv                                              = 0
+WSARecvFrom                                          = 0
+WSASend                                              = 0
+WSASendTo                                            = 0
+WSAStartup                                           = 0
+XAudioDownloadEffectsImage                           = 0
+XInitDevices                                         = 0x27DB44
+XInputClose                                          = 0x27EF9C
+XInputGetCapabilities                                = 0x27EFA8
+XInputGetState                                       = 0x27F186
+XInputOpen                                           = 0x27EF46
+XInputSetState                                       = 0x27F1F2
+XLaunchNewImageA                                     = 0x1DBBF0
+XMountUtilityDrive                                   = 0x1DC2E8
+XNetCreateKey                                        = 0
+XNetDnsLookup                                        = 0
+XNetDnsRelease                                       = 0
+XNetGetEthernetLinkStatus                            = 0
+XNetGetTitleXnAddr                                   = 0
+XNetInAddrToXnAddr                                   = 0
+XNetRandom                                           = 0
+XNetRegisterKey                                      = 0
+XNetStartup                                          = 0
+XNetUnregisterKey                                    = 0
+XNetXnAddrToInAddr                                   = 0
+XOnlineCleanup                                       = 0
+XOnlineStartup                                       = 0
+
+[data]
+D3D_DeferredTextureState    = 0x215AF0
+D3D_Device                  = 0x216290
+D3D_DirtyFlags              = 0x215AEC
+D3D_FvfShader               = 0x216160
+D3D_IndexData               = 0x215AE8
+D3D_pDevice                 = 0x215AE0
+D3D_RenderState             = 0x215CF0
+D3D_SimpleRenderStateEncode = 0x285850
+D3D_Streams                 = 0x215F88
+DSound_StreamVtable         = 0x290014
+DSound_StreamVtable2        = 0x290008
+XPP_GamepadType             = 0x27D934
+XPP_MemoryUnitType          = 0
+
+# argument locations in API order for functions a link time code generated library compiled with another
+# convention: a register (eax ebx ecx edx esi edi ebp) or "stack" for the next stack slot, which the callee pops
+[abi]
+
+
+
+
+# Presentation settings: original native projection/culling and copied UI queue records.
+[[hook]]
+at = 0x001E76E5
+call = "MinorityGraphicsProjectionBegin"
+[[hook]]
+at = 0x001E78C3
+call = "MinorityGraphicsProjectionEnd"
+[[hook]]
+at = 0x00161134
+call = "MinorityGraphicsDistortionProjection"
+[[hook]]
+at = 0x001CC780
+call = "MinorityGraphicsHudBegin"
+[[hook]]
+at = 0x001CC90B
+call = "MinorityGraphicsHudCenter"
+[[hook]]
+at = 0x001CC96D
+call = "MinorityGraphicsHudEnd"
+[[hook]]
+at = 0x001E240D
+call = "MinorityGraphicsQuad"
+[[hook]]
+at = 0x001EAE7B
+call = "MinorityGraphicsText"
+
+# Native widget text uses the second enqueue entry (money and ammunition).
+[[hook]]
+at = 0x001EAF7E
+call = "MinorityGraphicsHudText"
+
+# Restore the wheel-only borrowed world delta before the sole original RET 4.
+[[hook]]
+at = 0x000244C4
+call = "MinorityWeaponWheelTimeEnd"

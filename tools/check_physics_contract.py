@@ -1,0 +1,138 @@
+"""Pin the reviewed title-specific corpse, prop, capsule-contact and pool contracts."""
+import hashlib
+import struct
+from check_initializer_seeds import read, cfg
+
+hooks = {h['at']: h for h in cfg['hook']}
+for address, call, target in [
+    (0x116be, 'MinorityKeepCorpse', 0x11875),
+    (0x5ca7e, 'MinorityKeepProp', 0x5cba2),
+    (0x151f85, 'MinorityPhysicsContact', None),
+    (0x156fd1, 'MinorityHeroRagdoll', None),
+    (0x14bfc5, 'MinorityPhysicsResponse', None),
+    (0x156df1, 'MinorityPhysicsGeometry', None),
+    (0x156ab7, 'MinorityAuthoredCapsule', None),
+    (0x24403, 'MinorityHeroBodyBlock', None),
+    (0x1dcc3, 'MinorityRagdollHeroShape', None),
+    (0x1dce1, 'MinorityRagdollBodyShape', None),
+    (0x1de36, 'MinorityRagdollImmovable', None),
+    (0x1df63, 'MinorityRagdollCollisionEvent', 0x1dfd1),
+    (0x156c22, 'MinorityHeroLowerCap', 0x156c2a),
+    (0x15bc25, 'MinorityPhysicsPool', None), (0x15bc33, 'MinorityPhysicsPool', None),
+    (0x15bc44, 'MinorityPhysicsPool', None), (0x15bc55, 'MinorityPhysicsPool', None),
+    (0x15bc66, 'MinorityPhysicsEvents', None), (0x15bc8a, 'MinorityPhysicsPoolsReady', None),
+    (0x15a158, 'MinorityPhysicsEventFull', 0x15a1b3),
+]:
+    assert hooks[address]['call'] == call and hooks[address].get('on_true') == target, hex(address)
+
+for address, expected in {
+    0x116be: '8b166a016a008bceff52688b',
+    0x11875: '56e865c20a0083c40484c074318bce',
+    0x5ca7e: 'd944240c56d80dec622800d8', 0x5cba2: '5f59c204009090',
+    0x151f85: '89510c8b5424088b4c240c',
+    0x156fd1: '5f5e5dc2100090', 0x14bfc5: '5f5e5d83c420c2',
+    0x156df1: '5f5e5d5b81c4bc000000c20400',
+    0x156ab7: 'd944243cd8630cd9442438d86308',
+    0x24403: '8b0d640e2e0083c404e83ff7',
+    0x1dcc3: '8b6c24588bf08b85d4000000',
+    0x1dce1: 'd940348d7828d82783c6288d',
+    0x1de36: '8a4c245484c90f84dd000000',
+    0x1df63: '8b0d18c22d006a006a38e82e',
+    0x1dfd1: 'b0015f5e5d5b83c440c38b0d',
+    0x156c22: '85c00f84a0010000d94524d944245c',
+    # The original held-target controller and its explicit set/clear predicate.
+    0x29390: '8b813c010000c3',
+    0x56c36: '8b0f81c9000004008bc10d000001008bd0890f81ca00001000890755',
+    0x56d38: '8b460425fffffbff894604',
+    0x43d23: 'e86856feff8b5004c1ea12f6c2017533',
+    0x15bc25: 'ff12', 0x15bc33: 'ff10', 0x15bc44: 'ff12', 0x15bc55: 'ff10',
+    0x15bc66: 'e8cc720900', 0x15bc8a: '8b4118',
+    0x15a158: 'a1185e2b008d14ff8d0490', 0x15a1b3: '5f5e4b5d891d18f82d005bc3',
+}.items():
+    assert read(address, len(bytes.fromhex(expected))) == bytes.fromhex(expected), hex(address)
+
+# Complete reviewed routines include original prologues, cleanup/dispatch paths,
+# callback ownership, dynamic allocation sizes, loop strides and destructors.
+for (address, length), digest in {
+    (0x27190, 0x72): 'adeff489dcd4685b198eaa41381984fb51beee497619e5bb7f3c3646b38bb10a',
+    (0x149220, 0xe3): '1f839493b9c4ff23e21c283b33dbad7449b8399babbd472cc67b8a363abbc661',
+    (0x14a950, 0x4c): '5aa54b7608a0dd2c6d8c8fb4a5e1501339a4b74039d8899504ddab9a4fc89bfb',
+    (0x1552f0, 0xd3): '57c74d50bd63ca6e8e10b8faff86624d3c10d200931b8cae9a37a0a79649730f',
+    (0x155c10, 0xf): 'd126ddc565cf0cf652a29ac7b4377084237dd90c611c9e0e32b686a62f84498e',
+    (0x155220, 0x12): '3e1939f955d0af7a4ef5e4814010a2a7d9e6c81f4806458837e84fd53acd9f21',
+    (0x1dca0, 0x35d): 'd543ea0834d81c1d4b01efe647ff2742f86fb10ed7aa73a7af02191e1275ff97',
+    (0x1ea40, 0x317): '3d7a7c19429ab0fade15af724c3f020e5cb5c93ba8e0d4a4ceef3b55f76ad1a0',
+    (0x29cf0, 0x40): 'b2a2c537098135b00f21a8f7544bbcb9f490041af0f5ea7f87cc4e665671f3d5',
+    (0x180ce0, 0x28): 'd30238bdf1c6237226083e1d59dc85e62b385ddb424a6ac411383e4f790b5ca4',
+    (0x180bf0, 0x6): '7140f35dee6220b79b12aecc27acf5105bf3b77d1588e89fce345de7c16c72b7',
+    (0x15468e, 0x20): 'a9713c277fc03e02edec344ec2746613aeb2d50c63e1f83514890450704aec74',
+    (0x243af, 0x62): '39761ab3b570edc95647e4f8dfc228d7752766be5e4d846c392f87d72a177b78',
+    (0x149310, 0x22): 'dbcdaa0dd9732cd7763b97c86862d97897f0c504a33952fbeef7a604c47f6c9d',
+    (0x14bfd0, 0x103): 'c093d35d2db478a92dbe33ad1fab8a32b441f41a30b24eb06af8ed7b7c1e1705',
+    (0x11380, 0x48): 'c783223bc87b3ee7bb38a9d28a7e141270d7a9e82aced30fb775fc811ffe4cef',
+    (0x114c0, 0xb8): '6be69cd4a0122057c219999d61d9c3e51b85074853cb2dfb891c1b2869f10dc6',
+    (0x11610, 0x2b0): '356e50667e5a0d91531ff2d7b860703a115936fab1da9f6a7524c1d369ac8ac7',
+    (0x11910, 0xf0): '891daed853acf618114574d4a944bfd30e197e010153fb0bb5b77601e5639933',
+    (0x11b20, 0xa0): '580607977498d6a64fb3d45323e1cda04819c5534061baa44448f9ae20b22c79',
+    (0x5c490, 0xc0): '61e524104d8734144f9b7dee7e798c47d3f24797c9f226b84f68c02640415a23',
+    (0x5c700, 0xc0): 'b37683e136837703d0f2b1a5eb57c1ee8ff73a470a39882a1a9c6e7101c75c28',
+    (0x5ca70, 0x140): '1840590513e521c04f4d4919f7e142055b92b2f7b6f88d6c794d24e2eec6d435',
+    (0x5cbb0, 0x80): '6c80140641bc309abd1f76407fa8a9f3cb375d2ef7c41328ef67011030fb850e',
+    (0x35e00, 0x50): '5f4db1c8e72fa48339ac3c2f9de0cf812c86ae8139fd15fb6aa3ec4753bad1ec',
+    (0x2ad40, 0x80): '48dd558e5680363475e229104d9a8e101dd6f8fd36dded2329e9d8d5da0ed656',
+    (0x156910, 0x4f0): '0473610b7a17cf8fe74a4957bc011d6b44eb4d61b927b4220199a08fb6973b87',
+    (0x151f60, 0xc7): 'cd14aadc97bbbd810c87ac00d9e38dd12b92fb420d91a68db73d57ce2fd70529',
+    (0x15c7e0, 0x7d): 'ad7cec44dc17195302b3ade52426287c897eff977cb8f0005690dcd90c8c782e',
+    (0x15ad8b, 0x35): '657378dba09bb29e0b31e07d4666bd02a1f9e1e4772a81952732913d2c426900',
+    (0x15c403, 0x52): '74aa294f7e4e63efd7916f57e9fe2f0933c40cf5130edac0765e81c1a22d1243',
+    (0x15bb80, 0x182): 'f244fc5c8f78d09f58f3f9783d2d6ad6a034b2ceb00c864dcc4a81bf39f9d842',
+    (0x153140, 0x8d): 'b981b77a9ac181153ea15317a3dc2c72cb356eb10522ee2b3aa9e6c42c1f0288',
+    (0x15c860, 0x31): 'c0e1f4834e31e7ad488e52d8fef99f647127c90d283dbe36121383248cca579f',
+    (0x9d180, 0x80): 'eec7fd21c414a94f693b2118d5420e8e0e2caffbca326e24cdc021df7110d89c',
+    (0x15a400, 0xb0): '5d1bb5632ad8b8f1a67ca0bc130aa9b6c70dfd330c55429e30e4f424c2c182f7',
+    (0x15a090, 0x12f): '3758f037aa134343351d743f2a271baeda21961a8c9e757cc80437cd3602cf40',
+    (0x15bd10, 0xdb): 'cf192057086be393f765f57d528a4aedee3a84cd79921ae32129c2c227a090b9',
+    (0x2056d0, 0x51): '37f13c0ca4002c4f320f47576f4de907a25f2c70c1b56d1733b2c1f0fd3400b7',
+    (0x202920, 0x16): '52ebb939492343f32c0ec95638d35ddd5317f38ccb2222940f98c5bcda3f1342',
+    (0x16f80, 0x6): '2db31f4e09597946e56e859813bfdad7046d457c32332c3a882654d1e3ffdf67',
+    (0x12c90, 0x3): 'e18aacce29affcdddaa5f641ac1ec12552e0fe9d066e6408941b1792818b8619',
+    (0x16f90, 0x2e): '0f5f89bb189c1ddd06b5107038ba98026b874012929030abc2ba247e028c028c',
+    (0x16f20, 0x35): '03e29db5db3ee0c85c4e9464a68de55fbe522a1c84049b03502701b7d70933f9',
+    (0x1d860, 0xb): '3006ef23d0a2bd1c185d9c4bd32fc70903548f08cd2814c60c0895bf2a734fab',
+    (0x28ef0, 0x30): '11ee23210f17d0459a99aac8e2c2dd64837c8577695ddffb19c0f1ed4b20e4f3',
+    (0x29d60, 0x45): '46ba4de825a85e130272bfdaa7ff50d0dbb40937be0becc7b9a08562aab8a887',
+    (0x29db0, 0x4f): '0870fc53a041241f28cdb0ccd283635b291904bd909ce78230e56c470a2d7775',
+    (0x29ce0, 0xa): '3f888c8e7ef13af24a88a0c1c8977e4cb97aa86f4206772fccb5c583b7941a9e',
+    (0x27210, 0x7c): 'ab908804acf5eda85501d0d87250abf64be607bf3dcc54e20f7ad2097593bfed',
+    (0x2a540, 0x16): 'b229ae88ea075bfe1aee209ad5a63fe60d8d02802892baa1650acb83a6804230',
+    (0x2a8e0, 0x3e): '9b13c9b60bf50c47764c11245ec162d51f9ff00b97511894f2223d13d8267065',
+    (0x1292b0, 0xee): 'd3b9de4b021fbb04dae5ac6a93f4065a06a07de00c3dfa8093ef009bd4a3e21e',
+    (0x12d220, 0x137): '234380e3d194f36ad2dc33433288a7ad275789a2745e8e6e53b05679eb29c2e4',
+    (0x2d7d0, 0x3d): 'f4dbc856e465d2e1c3f387ff078e8aa75bb9c0668db20a96db2a6c421c40816d',
+    (0x35c20, 0x52): 'dbf5dd596c4ca11e926c4b193c0f323e6a051db13fdfada8f651778b9204103e',
+    (0x13b850, 0x62): '9c339a04aecfe527aa79a7e0ae88952d2dd7b17ec9fb4a72e4a382a18deb6cf4',
+    (0x139e30, 0x187): '6af0596b28e950b09082109a96135bb3ee61abbe7030690d9720645b955749fb',
+    (0x141530, 0x4c): '15b5750af959f0282682c024b7c0d2b3feb97d8c94163b6f437aa454d662b26e',
+    (0x141580, 0x9d): '550a202eb4749b39d88f324812b137fad49751ccf005a6c0537d4c3410b6feaf',
+    (0x143660, 0x1da): '978f58ace32f3e5869c4d32ad4bb0f01f5341e079b5e93e7338fe100849d4c69',
+    (0x14bc50, 0x37e): 'b0b6aa7a9b5bf67be099f887b60cd064a24178f42e4cf6b2939204dd8dd50996',
+    (0x14c100, 0x147): 'd7b01de470244888a2cba2242e0e434bf5692aec32917e713a761b7fb628672f',
+    (0x14a620, 0x60): 'a11cc524976f37a39240c954af809f413187ee3b8084d3f48ee3e7675ca15ebd',
+    (0x14cb80, 0x90): '4077b55bbef73955792e7dc6f17c4a4c7b44c5999e4e98fc1b5b234bce9c86cd',
+    (0x156e00, 0x1d7): '928710535792ca99252457dcb0e6d1da75bbad6633c22312ac2979072d89933e',
+    (0x14fc30, 0x2bc): '5ec4fe466434e99f0dd08fce302ecd61426a013be7ca39e171b45ef498f89705',
+    (0x152ce0, 0x175): 'c40c4fe90d55e415005caf0c6bb10a33d3ce7d1af05610404ec00254028c0af0',
+    (0x1816a0, 0x13): 'bcce98d6a45fd1e223d30c75cbea5260a6314f62f952983df747d4c1f2eaa213',
+    (0x180290, 0x22): '7afde72e30bcc9bbb575f8441970fd25245b9c79a36835274218d9dfdf34652c',
+    (0x4f450, 0x67): '4cd94ebe73e86781ee221f982f21bbbe6604a1a162dd10bca3b1689dd5b65561',
+}.items():
+    assert hashlib.sha256(read(address, length)).hexdigest() == digest, hex(address)
+
+for address, method in [(0x28d65c, 0x153140), (0x28d858, 0x15c860),
+                        (0x28d718, 0x9d180), (0x28d724, 0x9d1c0)]:
+    assert struct.unpack('<I', read(address, 4))[0] == method
+assert struct.unpack('<f', read(0x2859e8, 4))[0] == 4.0
+for address, method in [(0x28d770,0x16f90),(0x28d778,0x1816a0),(0x28d78c,0x16f80),
+                        (0x28d794,0x12c90),(0x285ad0,0x16f90),(0x285ad8,0x1816a0)]:
+    assert struct.unpack('<I',read(address,4))[0]==method
+print('PASS: exact original XBE, twenty physics hooks, native authored geometry/blocking/activation/response, four pool allocators, dynamic slot reuse and destructor/event bounds')

@@ -1,0 +1,139 @@
+#pragma once
+#include <cstdint>
+
+namespace pc {
+// Original level/story cards and loadbar identities from restoration-queue.json.
+// The loading screen renders three buffers before re-presenting them; async arrival
+// can leave original and HD artwork on different buffers for the entire load.
+inline bool SynchronousLoadingTexture(uint64_t key) {
+    switch (key) {
+        case 0x0a2d7b0e24bdc635ull: // textures/xbox/levels/levels_2/l6a.dds
+        case 0x0ad17ffb3d148670ull: // textures/xbox/levels/levels_2/trainA.xpr
+        case 0x0bae325744cce303ull: // textures/xbox/loadbar.xpr
+        case 0x0ec1ebeab13b6f08ull: // textures/xbox/levels/levels_2/l8c.dds
+        case 0x0f1babc476dda4f7ull: // textures/xbox/levels/levels_2/l6a.xpr
+        case 0x13945cd92ebd712aull: // textures/xbox/levels/levels_3/4b_cs.dds
+        case 0x1396e526a670de6bull: // textures/xbox/levels/levels_3/3a_cs.xpr
+        case 0x1a38b4edbdb65b0aull: // textures/xbox/levels/levels_1/l1a.xpr
+        case 0x1a5ca5ba282c0043ull: // textures/xbox/levels/levels_1/l13b.xpr
+        case 0x1b3ea750667ad93eull: // textures/xbox/levels/levels_2/l5c.dds
+        case 0x1cba212b503434ecull: // textures/xbox/levels/levels_1/l2a.xpr
+        case 0x1ec83fc342340a74ull: // textures/xbox/levels/levels_1/l14a.dds
+        case 0x203f9ea15724df01ull: // textures/xbox/levels/levels_1/l14b.dds
+        case 0x211ee4f793007d3dull: // textures/xbox/levels/levels_1/l10a.dds
+        case 0x259cc355cd9cf44full: // textures/xbox/levels/levels_2/trainB.dds
+        case 0x27ace5eff91e9177ull: // textures/xbox/levels/levels_1/l13a.xpr
+        case 0x2873aeb0510d311dull: // textures/xbox/levels/levels_1/l05ax.xpr
+        case 0x28c623a26a69532bull: // textures/xbox/levels/levels_2/l9b.dds
+        case 0x28ff0d9e22738502ull: // textures/xbox/levels/levels_2/l4c.dds
+        case 0x2b2d16a959ff877dull: // textures/xbox/levels/levels_1/l3a.dds
+        case 0x2f2dc192d2f8f332ull: // textures/xbox/levels/levels_1/l15c.dds
+        case 0x2f657b9006ed64d9ull: // textures/xbox/levels/levels_2/l5c.xpr
+        case 0x3022696db9a47bebull: // textures/xbox/levels/levels_2/l6b.xpr
+        case 0x316f7187785cbe46ull: // textures/xbox/levels/levels_3/3b_cs.xpr
+        case 0x328ca328a3686d5cull: // textures/xbox/levels/levels_2/l7b.dds
+        case 0x328edf9c2f38d3adull: // textures/xbox/levels/levels_1/l12c.dds
+        case 0x3688a4ea2cd5b90aull: // textures/xbox/levels/levels_3/endlevel.xpr
+        case 0x3875d9fb7cebf225ull: // textures/xbox/levels/levels_2/trainB.xpr
+        case 0x3a46667349066b8cull: // textures/xbox/levels/levels_1/l13b.dds
+        case 0x3d4d876b253707f5ull: // textures/xbox/levels/levels_2/l5a.dds
+        case 0x410610234697169aull: // textures/xbox/levels/levels_1/l11a.dds
+        case 0x44dc93a195a4bdb0ull: // textures/xbox/levels/levels_3/1a_cs.dds
+        case 0x479ad1356cf5b63cull: // textures/xbox/levels/levels_2/l7c.dds
+        case 0x4aab1be1f1863701ull: // textures/xbox/levels/levels_1/l13a.dds
+        case 0x4ca80391ab3f7efbull: // textures/xbox/levels/levels_2/l8d.dds
+        case 0x4ec984ce846c4dd0ull: // textures/xbox/levels/levels_2/l5b.dds
+        case 0x51917d53a2760184ull: // textures/xbox/levels/levels_1/l1a.dds
+        case 0x51c2537c68fcc796ull: // textures/xbox/levels/levels_2/l4ax.dds
+        case 0x5501e577d6a830eaull: // textures/xbox/levels/levels_2/l8d.xpr
+        case 0x56b67faa5559c746ull: // textures/xbox/levels/levels_2/l9b.xpr
+        case 0x5854e43189bad558ull: // textures/xbox/levels/levels_3/6a_cs.dds
+        case 0x58a1f1c76f18cea9ull: // textures/xbox/levels/levels_1/l15c.xpr
+        case 0x5d9e084e11a9af33ull: // textures/xbox/levels/levels_1/l11a.xpr
+        case 0x5da75561e180209aull: // textures/xbox/levels/levels_2/l4c.xpr
+        case 0x5dd5347625df171cull: // textures/xbox/levels/levels_3/5a_cs.xpr
+        case 0x600773b5d7e400eaull: // textures/xbox/levels/levels_2/l8b.xpr
+        case 0x625ba157bc504a5cull: // textures/xbox/levels/levels_3/apex.xpr
+        case 0x646d74f1337063ddull: // textures/xbox/levels/levels_2/l8a.dds
+        case 0x64836d9c60f3abc8ull: // textures/xbox/levels/levels_3/10a_cs.xpr
+        case 0x66b86a03a01803f9ull: // textures/xbox/levels/levels_2/l9a.xpr
+        case 0x67cc79ee9e88c164ull: // textures/xbox/levels/levels_3/12b_cs.xpr
+        case 0x69638fa8e5d07a37ull: // textures/xbox/levels/levels_1/l12b.dds
+        case 0x6a33599dc27592e3ull: // textures/xbox/levels/levels_3/9a_cs.xpr
+        case 0x6aeff9132bdb5d88ull: // textures/xbox/levels/levels_3/12b_cs.dds
+        case 0x6b1836d0233f353full: // textures/xbox/levels/levels_1/l2a.dds
+        case 0x6d8f75b30612cf03ull: // textures/xbox/levels/levels_3/4a_cs.dds
+        case 0x6d9f147a84fc5291ull: // textures/xbox/levels/levels_2/l4b.dds
+        case 0x6da62f9662ef15e4ull: // textures/xbox/levels/levels_3/trailer.xpr
+        case 0x71c88dbe41062914ull: // textures/xbox/levels/levels_1/pain.xpr
+        case 0x73c45452b6b631acull: // textures/xbox/levels/levels_2/l8e.dds
+        case 0x7493054f4dfa6da7ull: // textures/xbox/levels/levels_3/4a_cs.xpr
+        case 0x79a275702a2d5469ull: // textures/xbox/levels/levels_3/2a_cs.xpr
+        case 0x7e717ff2e77e22ceull: // textures/xbox/levels/levels_3/attract.dds
+        case 0x811d526893089558ull: // textures/xbox/levels/levels_2/l7d.xpr
+        case 0x82324595e492707dull: // textures/xbox/levels/levels_1/l3a.xpr
+        case 0x85f06be3f77f9df2ull: // textures/xbox/levels/levels_2/l7a.dds
+        case 0x8df5b38fe9f34e22ull: // textures/xbox/levels/levels_1/l4a.dds
+        case 0x8fcd7d95011b41f1ull: // textures/xbox/levels/levels_2/trainA.dds
+        case 0x92cff0a7cb5b726dull: // textures/xbox/levels/levels_2/l4bx.xpr
+        case 0x9b20aafe30869807ull: // textures/xbox/levels/levels_1/l15a.xpr
+        case 0x9cd3eb47b6d3e079ull: // textures/xbox/levels/levels_3/7a_cs.xpr
+        case 0x9da52cd30b4fae71ull: // textures/xbox/levels/levels_2/l8e.xpr
+        case 0xa02d7c7ff9a16e73ull: // textures/xbox/levels/levels_1/l3b.xpr
+        case 0xa03aba6b35f7b088ull: // textures/xbox/levels/levels_2/l5a.xpr
+        case 0xa17545b133de5689ull: // textures/xbox/levels/levels_1/l14c.dds
+        case 0xa23c7780bd2617b2ull: // textures/xbox/levels/levels_3/apex.dds
+        case 0xa327566b308cefc4ull: // textures/xbox/levels/levels_2/l6b.dds
+        case 0xa473cc81121cfd03ull: // textures/xbox/levels/levels_3/2a_cs.dds
+        case 0xa5faa145224384d3ull: // textures/xbox/levels/levels_2/l4bx.dds
+        case 0xa60b8469ce98992full: // textures/xbox/levels/levels_3/8a_cs.xpr
+        case 0xa66b506a5fd8c9dcull: // textures/xbox/levels/levels_1/l12a.xpr
+        case 0xaac9a14b9c68c103ull: // textures/xbox/levels/levels_3/3b_cs.dds
+        case 0xac1632d49a78e493ull: // textures/xbox/levels/levels_2/l8c.xpr
+        case 0xad8ce3f675ae17f3ull: // textures/xbox/levels/levels_3/10a_cs.dds
+        case 0xb0d0faadd01a4d67ull: // textures/xbox/levels/levels_1/l14b.xpr
+        case 0xb394c2ddf3d4ff59ull: // textures/xbox/levels/levels_1/l4a.xpr
+        case 0xb3e4e1133233c4c7ull: // textures/xbox/levels/levels_1/l10a.xpr
+        case 0xb73f99e2ce160b77ull: // textures/xbox/levels/levels_3/6a_cs.xpr
+        case 0xb7d41e6a0569f9eeull: // textures/xbox/levels/levels_3/4b_cs.xpr
+        case 0xbfd5398dd42eaa76ull: // textures/xbox/levels/levels_3/int_cs.xpr
+        case 0xc1128a4a69e5a1b2ull: // textures/xbox/levels/levels_3/1a_cs.xpr
+        case 0xc60d018412cf7592ull: // textures/xbox/levels/levels_1/l15b.dds
+        case 0xcc32081d67b9b76full: // textures/xbox/levels/levels_3/int_cs.dds
+        case 0xccc8cb78769aaf92ull: // textures/xbox/levels/levels_3/endlevel.dds
+        case 0xcd2c0efe08daa75dull: // textures/xbox/levels/levels_1/l14a.xpr
+        case 0xcdfbcd6a31e86378ull: // textures/xbox/levels/levels_3/attract.xpr
+        case 0xce6551395508446bull: // textures/xbox/levels/levels_1/l12a.dds
+        case 0xd03109e0d08595f7ull: // textures/xbox/levels/levels_3/12a_cs.xpr
+        case 0xd05bc79feaddb272ull: // textures/xbox/levels/levels_1/l15a.dds
+        case 0xd0d75ecda6537660ull: // textures/xbox/levels/levels_3/7a_cs.dds
+        case 0xd1589c93b420ff93ull: // textures/xbox/levels/levels_1/l15b.xpr
+        case 0xd21a4f9ac473343bull: // textures/xbox/levels/levels_2/l7c.xpr
+        case 0xd261d3e6aeb9f4aaull: // textures/xbox/levels/levels_3/9a_cs.dds
+        case 0xd400dfa4d21a6004ull: // textures/xbox/levels/levels_1/l14c.xpr
+        case 0xd4f280704969d197ull: // textures/xbox/levels/levels_1/l3b.dds
+        case 0xd5473f4ba291f65bull: // textures/xbox/levels/levels_2/l5b.xpr
+        case 0xd603d9f2c5cfdda4ull: // textures/xbox/levels/levels_1/l14d.xpr
+        case 0xd8ec98c571bc7fa4ull: // textures/xbox/levels/levels_2/l8b.dds
+        case 0xda1e53302493663bull: // textures/xbox/levels/levels_2/l7d.dds
+        case 0xda4be29ef634d1a0ull: // textures/xbox/levels/levels_1/l12c.xpr
+        case 0xdb86b0181f778226ull: // textures/xbox/levels/levels_3/trailer.dds
+        case 0xde8507420d26c64dull: // textures/xbox/levels/levels_2/l8a.xpr
+        case 0xdeaee1babb49796cull: // textures/xbox/levels/levels_2/l9a.dds
+        case 0xe028b92ab7852226ull: // textures/xbox/levels/levels_3/3a_cs.dds
+        case 0xe23a227edd7d04d4ull: // textures/xbox/levels/levels_3/8a_cs.dds
+        case 0xe47cfc14a4e8d295ull: // textures/xbox/levels/levels_3/5a_cs.dds
+        case 0xe5211a318e093f98ull: // textures/xbox/levels/levels_1/l05ax.dds
+        case 0xe7fb93b29fec92e9ull: // textures/xbox/levels/levels_2/l4b.xpr
+        case 0xeba1219f098c11a0ull: // textures/xbox/levels/levels_3/12a_cs.dds
+        case 0xefc3b540000c44ffull: // textures/xbox/levels/levels_2/l7b.xpr
+        case 0xf1f5df2cc591e7c4ull: // textures/xbox/levels/levels_2/l4ax.xpr
+        case 0xf3f12f28b6397cf6ull: // textures/xbox/levels/levels_1/l12b.xpr
+        case 0xf841012b378631e6ull: // textures/xbox/levels/levels_1/pain.dds
+        case 0xfa1ed6c08c31b5f8ull: // textures/xbox/levels/levels_2/l7a.xpr
+        case 0xfc76a225a8d186a2ull: // textures/xbox/levels/levels_1/l14d.dds
+            return true;
+        default: return false;
+    }
+}
+} // namespace pc
