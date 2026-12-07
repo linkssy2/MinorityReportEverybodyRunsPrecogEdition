@@ -44,6 +44,8 @@ class Updates(unittest.TestCase):
             with self.assertRaises(ValueError):publisher.ledger(new,'0.2.1',receipt)
 
     def test_paths(self):
+        self.assertTrue(p.owned("GameData/d3dcompiler_47.dll"))
+        self.assertFalse(p.owned("GameData/arbitrary.dll"))
         for name in ['../escape','/escape','GameData/CON','GameData/a:stream','GameData/a\\b']:
             with self.assertRaises(ValueError):p.safe(Path('.'),name)
         for name in ['assets/game.iso','GameData/hdd/save','GameData/settings.toml','GameData/textures/replacement/a.dds']:self.assertFalse(p.owned(name))

@@ -75,7 +75,11 @@ int wmain(int argc,wchar_t** argv) {
             if(ReadShaderCache(*key,code))++hits;
             else {
                 HRESULT hr=D3DCompile(source.data(),source.size(),nullptr,nullptr,nullptr,shader.entry,profile,D3DCOMPILE_OPTIMIZATION_LEVEL1,0,&code,&error);
-                if(FAILED(hr)){if(error)std::fwrite(error->GetBufferPointer(),1,error->GetBufferSize(),stderr);throw std::runtime_error("Shader compilation failed.");}
+                if(FAILED(hr)){
+                    std::fprintf(stderr,"Shader %u failed: %s (entry=%s profile=%s HRESULT=0x%08lx)\n",count+1,name.c_str(),shader.entry,profile,static_cast<unsigned long>(hr));
+                    if(error)std::fwrite(error->GetBufferPointer(),1,error->GetBufferSize(),stderr);
+                    throw std::runtime_error("Shader compilation failed.");
+                }
                 if(!WriteShaderCache(*key,code.Get()))throw std::runtime_error("Shader cache could not be saved.");
                 ComPtr<ID3DBlob> verify;
                 if(!ReadShaderCache(*key,verify)||verify->GetBufferSize()!=code->GetBufferSize()||std::memcmp(verify->GetBufferPointer(),code->GetBufferPointer(),code->GetBufferSize()))throw std::runtime_error("Shader cache readback failed.");

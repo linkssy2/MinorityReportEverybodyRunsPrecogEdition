@@ -49,7 +49,7 @@ namespace PrecogEdition {
         }
         public static bool Owned(string name) {
             if(new[]{"Play Precog Edition.exe","Precog Edition Launcher.exe","Play Precog Edition.sh","README-LINUX.txt",ManifestName}.Contains(name))return true;
-            if(new[]{"GameData/MinorityReport.exe","GameData/MinorityReport.dll","GameData/Precog Update.exe","GameData/Precog Shader Prep.exe","GameData/README.txt"}.Contains(name))return true;
+            if(new[]{"GameData/MinorityReport.exe","GameData/MinorityReport.dll","GameData/d3dcompiler_47.dll","GameData/Precog Update.exe","GameData/Precog Shader Prep.exe","GameData/README.txt"}.Contains(name))return true;
             if(name!=null && name.StartsWith("GameData/shader-sources/",StringComparison.Ordinal))return true;
             if(Regex.IsMatch(name??"",@"^GameData/(msvcp140[^/]*|vcruntime140[^/]*|concrt140)\.dll$"))return true;
             return name!=null && (name.StartsWith("GameData/compiler/",StringComparison.Ordinal) && !name.StartsWith("GameData/compiler/work/",StringComparison.Ordinal) || name.StartsWith("GameData/licenses/",StringComparison.Ordinal) || name.StartsWith("GameData/linux/",StringComparison.Ordinal));

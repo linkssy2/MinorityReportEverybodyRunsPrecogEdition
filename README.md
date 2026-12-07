@@ -78,6 +78,8 @@ Other regions, revisions, and modified executables are not currently supported. 
 
 ### Linux / Proton — experimental
 
+**Version 0.1.0 shader-installation fix:** apply the small [shader compiler repair](docs/STEAM-DECK-SHADER-FIX.md) before installing on Steam Deck/Proton. Your ISO, saves, and HD pack stay in place.
+
 1. Extract the **Linux-Proton tar.gz** into a writable folder.
 2. Install Python 3.9 or newer with Tk, Steam, a compatible Proton version, and working Vulkan drivers.
 3. Run `sh "Play Precog Edition.sh"` from the extracted folder.

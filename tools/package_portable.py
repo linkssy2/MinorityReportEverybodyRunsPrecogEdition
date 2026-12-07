@@ -17,7 +17,7 @@ closed()
 files = {}
 for name in ['Play Precog Edition.exe', 'Precog Edition Launcher.exe']:
     files[name] = source / name
-for name in ['MinorityReport.exe', 'MinorityReport.dll', 'settings.toml']:
+for name in ['MinorityReport.exe', 'MinorityReport.dll', 'd3dcompiler_47.dll', 'settings.toml']:
     files['GameData/' + name] = source / name
 for folder in ['hdd', 'textures/replacement', 'licenses', 'compiler']:
     base = source / folder

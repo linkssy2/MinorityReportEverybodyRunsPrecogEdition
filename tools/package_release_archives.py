@@ -34,6 +34,8 @@ if args.launcher_build:
         runtime[name]=build/name
     for name in ['Precog Update.exe','Precog Shader Prep.exe']:
         runtime['GameData/'+name]=build/name
+    runtime['GameData/d3dcompiler_47.dll']=build/'d3dcompiler_47.dll'
+    runtime['GameData/licenses/windows-sdk-license.rtf']=build/'licenses/windows-sdk-license.rtf'
     runtime={name:path for name,path in runtime.items() if not name.startswith('GameData/shader-sources/')}
     for path in (build/'shader-sources').glob('*.hlsl'):runtime['GameData/shader-sources/'+path.name]=path
 if args.runtime_build:
@@ -96,7 +98,7 @@ runtime={name:path for name,path in runtime.items() if name not in {'Play Precog
 # Each platform has its own update baseline; a Windows update must not add Linux files.
 for flavor,files in [('Windows-x64',runtime),('Linux-Proton',linux)]:
     platform_ledger=dict(ledger)
-    managed={row['path'] for row in ledger['files']}|{name for name in files if name.startswith(('GameData/linux/','GameData/shader-sources/'))}
+    managed={row['path'] for row in ledger['files']}|{name for name in files if name.startswith(('GameData/linux/','GameData/shader-sources/','GameData/licenses/'))}|{'GameData/d3dcompiler_47.dll'}
     platform_ledger['files']=[dict(path=name,bytes=path.stat().st_size,sha256=digest(path)) for name,path in sorted(files.items()) if name in managed]
     destination=metadata/(flavor+'-release-manifest.json')
     destination.write_text(json.dumps(platform_ledger,indent=2)+'\n')

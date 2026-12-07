@@ -24,14 +24,21 @@ shader=next((fixture/'shader-sources').glob('*.hlsl'));original=shader.read_byte
 run('source-corrupt',False);shader.write_bytes(original)
 saved=fixture/'held-source.hlsl';shader.rename(saved);run('source-missing',False);saved.rename(shader)
 assert f'cache_hits={count} compiled=0' in run('restored')
-production=source/'cache/d3dcompile-v1'
-shared=[p for p in (fixture/'cache/d3dcompile-v1').glob('*.bin') if (production/p.name).exists()]
-assert len(shared)>=27
-assert all(p.read_bytes()==(production/p.name).read_bytes() for p in shared)
+# Compiler identity changes intentionally invalidate prior production caches.
+# Compare a second cold preparation instead of depending on a developer's cache.
+reference=fixture/'reference';shutil.copytree(source/'shader-sources',reference/'shader-sources')
+result=subprocess.run([str(helper),str(reference)],capture_output=True,text=True,timeout=60)
+(fixture/'reference.log').write_text(result.stdout+result.stderr)
+assert result.returncode==0 and f'cache_hits=0 compiled={count}' in result.stdout
+reference_cache=reference/'cache/d3dcompile-v1'
+shared=list((fixture/'cache/d3dcompile-v1').glob('*.bin'))
+assert len(shared)==count
+assert all(p.read_bytes()==(reference_cache/p.name).read_bytes() for p in shared)
 # Exercise the installation entry point used by both launchers, including an
 # older helper's receipt. A failed preparation must never leave PLAY enabled.
 installed=fixture/helper.name
 shutil.copy2(helper,installed)
+shutil.copy2(source/'d3dcompiler_47.dll',fixture/'d3dcompiler_47.dll')
 def install(option,expected=0):
     result=subprocess.run([str(installed),option],capture_output=True,text=True,timeout=60)
     with (fixture/'installation.log').open('a') as log:log.write(option+'\n'+result.stdout+result.stderr+f'EXIT {result.returncode}\n')
@@ -45,6 +52,6 @@ install('--check-install',2)
 shader.write_bytes(b'corrupt');install('--install',1)
 assert not receipt.exists()
 shader.write_bytes(original);install('--install');install('--check-install')
-report=dict(helper_sha256=hashlib.sha256(helper.read_bytes()).hexdigest(),cold_compiled=count,warm_hits=count,production_cache_byte_matches=len(shared),corrupt_cache_repaired=True,missing_and_corrupt_source_rejected=True,installation_receipt_upgrade_failure_retry_passed=True,evidence=str(fixture))
+report=dict(helper_sha256=hashlib.sha256(helper.read_bytes()).hexdigest(),cold_compiled=count,warm_hits=count,independent_cache_byte_matches=len(shared),corrupt_cache_repaired=True,missing_and_corrupt_source_rejected=True,installation_receipt_upgrade_failure_retry_passed=True,evidence=str(fixture))
 (ROOT/'analysis/launcher/shader-preparation-final.json').write_text(json.dumps(report,indent=2)+'\n')
-print(f'PASS actual helper: {count} cold compiles, {count} warm hits, {len(shared)} byte-identical production cache entries, corrupt-cache repair, missing/corrupt sources fail.')
+print(f'PASS actual helper: {count} cold compiles, {count} warm hits, {len(shared)} byte-identical independent cache entries, corrupt-cache repair, missing/corrupt sources fail.')

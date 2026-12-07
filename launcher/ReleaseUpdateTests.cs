@@ -21,6 +21,8 @@ static class ReleaseUpdateTests {
     }
     public static void Run(string fixture){
         foreach(string bad in new[]{"../escape","GameData/../escape","/escape","GameData/CON","GameData/foo:bar","GameData/foo\\bar"})Reject(()=>ReleaseUpdate.Safe(fixture,bad));
+        Check(ReleaseUpdate.Owned("GameData/d3dcompiler_47.dll"),"Packaged shader compiler is update-owned");
+        Check(!ReleaseUpdate.Owned("GameData/arbitrary.dll"),"Other DLLs remain excluded");
         foreach(string name in new[]{"assets/game.iso","GameData/hdd/save","GameData/settings.toml","GameData/textures/replacement/a.dds"})Check(!ReleaseUpdate.Owned(name),"User data is not update-owned");
         string target=Path.Combine(fixture,"update-target");var next=Manifest(target,"0.2.0");
         string zip=Path.Combine(fixture,"delta.zip");using(var archive=ZipFile.Open(zip,ZipArchiveMode.Create)){

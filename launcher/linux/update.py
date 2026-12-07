@@ -12,7 +12,7 @@ def digest(path):
     return h.hexdigest()
 
 def owned(name):
-    return name in {'Play Precog Edition.exe','Precog Edition Launcher.exe','Play Precog Edition.sh','README-LINUX.txt',MANIFEST,'GameData/MinorityReport.exe','GameData/MinorityReport.dll','GameData/Precog Update.exe','GameData/Precog Shader Prep.exe','GameData/README.txt'} or bool(re.fullmatch(r'GameData/(msvcp140[^/]*|vcruntime140[^/]*|concrt140)\.dll',name)) or any(name.startswith(p) for p in ['GameData/licenses/','GameData/linux/','GameData/shader-sources/']) or (name.startswith('GameData/compiler/') and not name.startswith('GameData/compiler/work/'))
+    return name in {'Play Precog Edition.exe','Precog Edition Launcher.exe','Play Precog Edition.sh','README-LINUX.txt',MANIFEST,'GameData/MinorityReport.exe','GameData/MinorityReport.dll','GameData/d3dcompiler_47.dll','GameData/Precog Update.exe','GameData/Precog Shader Prep.exe','GameData/README.txt'} or bool(re.fullmatch(r'GameData/(msvcp140[^/]*|vcruntime140[^/]*|concrt140)\.dll',name)) or any(name.startswith(p) for p in ['GameData/licenses/','GameData/linux/','GameData/shader-sources/']) or (name.startswith('GameData/compiler/') and not name.startswith('GameData/compiler/work/'))
 
 def safe(root,name):
     if not isinstance(name,str) or any(not p or p in {'.','..'} or p.endswith(('.', ' ')) or re.search(r'[\x00-\x1f\\:<>"|?*]',p) or re.fullmatch(r'(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\..*)?',p,re.I) for p in name.split('/')):raise ValueError('Unsafe update path')

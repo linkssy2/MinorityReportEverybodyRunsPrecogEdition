@@ -7,6 +7,11 @@ import argparse, hashlib, json, re, subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 
+def portable_shader_source(source):
+    # Older captures use FXC's infinity spelling, rejected by Wine's HLSL parser.
+    # Keep capture evidence intact; emit the same IEEE infinity as the runtime.
+    return source.replace(b'1.#INF', b'asfloat(0x7f800000u)')
+
 def builtin_shaders(compiler, runtime, folder):
     """Export production AO sources and literal backend shaders without retyping HLSL."""
     declarations=[]
@@ -67,6 +72,7 @@ def main():
     catalog=out/'shader-sources';catalog.mkdir(exist_ok=True)
     records={};programs={}
     def add(source,entry,profile,reference):
+        source=portable_shader_source(source)
         sha=hashlib.sha256(source).hexdigest();name=profile[:2]+'_'+sha+'.hlsl'
         (catalog/name).write_bytes(source)
         records.setdefault(name,dict(sha256=sha,bytes=len(source),references=[]))['references'].append(reference)
