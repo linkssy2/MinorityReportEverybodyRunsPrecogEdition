@@ -78,6 +78,7 @@ if args.launcher_build:
 runtime['GameData/README.txt']=metadata/'README.txt'
 runtime['README-LINUX.txt']=root/'launcher/linux/README-LINUX.txt'
 ledger=json.loads((portable/'release-manifest.json').read_text())
+ledger['version']=args.version
 if args.runtime_build:
     for key in ['build_passed','windows_startup_passed','verified_exe_sha256','verified_dll_sha256']:ledger[key]=proof[key]
     ledger['verification_scope']=proof['scope']
@@ -112,7 +113,7 @@ for directory in ['src','config','scripts','tools','tests','sdk','launcher']:
         if path.is_symlink():raise RuntimeError('Linked source: '+str(path))
         if any(part in {'.git','__pycache__','assets','bin','obj','out','build'} for part in relative.parts):continue
         if path.is_file() and (path.suffix.lower() in suffixes or path.name in {'CMakeLists.txt','LICENSE','SDK_VERSION','.gitignore','.gitattributes'}):source[relative.as_posix()]=path
-for name in ['CMakeLists.txt','CMakePresets.json','README.md','AGENTS.md','.gitignore','.gitattributes','build.bat','release.bat','docs/MENU-SETTINGS.md','docs/RELEASES.md','docs/SHADER_PIPELINE_AUDIT_2026-12-05.md']:
+for name in ['CMakeLists.txt','CMakePresets.json','README.md','AGENTS.md','.gitignore','.gitattributes','build.bat','release.bat','docs/MENU-SETTINGS.md','docs/RELEASES.md','docs/HD-DOWNLOAD.md','docs/STEAM-DECK-SHADER-FIX.md','docs/SHADER_PIPELINE_AUDIT_2026-12-05.md']:
     path=root/name
     if path.is_file():source[name]=path
 for name in ['launcher/assets/precog-cover-clean.png','launcher/assets/precrime-icon.png','launcher/assets/precrime-icon.ico','art/precog-edition.png']:
@@ -127,7 +128,7 @@ No original ISO/XBE/disc files, saves, installed texture pack, generated game C+
 derived private headers, build binaries, caches, logs or credentials are included.
 
 This source snapshot is not a standalone playable package. Use the Windows or
-experimental Linux-Proton ZIP to play this private build.
+experimental Linux-Proton tar.gz to play.
 
 For development, supply your supported original assets locally in assets/ and
 retain your separately owned restoration artwork/catalog under art/hd-restoration.

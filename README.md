@@ -40,6 +40,8 @@ Open **Options → Graphics** from the main or pause menu. Start with the defaul
 
 ## Installation
 
+**Version 0.1.1 includes the shader compiler fix.** No separate repair ZIP is needed. Existing HD textures remain compatible; keep your installed pack. See [upgrade instructions](docs/RELEASES.md).
+
 ### Choose a package
 
 | Package | Purpose |
@@ -49,7 +51,7 @@ Open **Options → Graphics** from the main or pause menu. Start with the defaul
 | **HD-Textures ZIP (three parts)** | Optional artwork replacements; download all three parts and join before installation. |
 | **Source ZIP** | Development files; not a ready-to-play download. |
 
-**[Download Precog Edition 0.1.0](https://github.com/linkssy2/MinorityReportEverybodyRunsPrecogEdition/releases/tag/v0.1.0)** — Windows ZIP, experimental Linux-Proton tar.gz, source ZIP, and optional HD texture pack.
+**[Download Precog Edition 0.1.1](https://github.com/linkssy2/MinorityReportEverybodyRunsPrecogEdition/releases/tag/v0.1.1)** — Windows ZIP, experimental Linux-Proton tar.gz, source ZIP, and optional HD texture pack.
 
 ### Windows
 
@@ -124,7 +126,7 @@ Enable **Over-the-shoulder controls** in Controls for the optional PC camera. Je
 
 - **Saves:** `GameData/hdd`. **Settings:** `GameData/settings.toml`. Back these up before moving between test builds.
 - **Portability:** move the whole installation folder, including its ISO and saves.
-- **Updates:** the launcher includes **Check for Updates**. Compatible verified update packages replace changed program files while preserving the ISO, saves, settings, and HD pack. Successful updates clean up verified old program copies; failures retain recovery files. Version 0.1.0 is the initial release; no incremental update is needed yet.
+- **Updates:** the launcher includes **Check for Updates**. Compatible verified update packages replace changed program files while preserving the ISO, saves, settings, and HD pack. Successful updates clean up verified old program copies; failures retain recovery files. For 0.1.0 to 0.1.1, use the full-package upgrade in the release notes; no automatic delta is offered for this transition.
 - **Shader preparation:** installation currently prepares 176 known programs. New shader variants and GPU pipelines can still compile during play; preparation reduces known compilation work but does not guarantee zero stutter.
 - **Missing mouse input:** check Controls and use **F1** to release/capture gameplay keyboard and mouse input.
 - **Reporting problems:** include the build revision, level/menu, reproduction steps, hardware, and a screenshot or short clip. Logs are in `GameData/logs`. Do not attach your ISO or game assets.

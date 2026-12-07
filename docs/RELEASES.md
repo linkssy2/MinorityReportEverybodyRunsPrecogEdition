@@ -1,35 +1,31 @@
-# Precog Edition 0.1.0
+# Precog Edition 0.1.1
 
-An unofficial PC adaptation of the original Xbox version of *Minority Report: Everybody Runs*, powered by **XboxXBERecomp by TGP482**.
+## Changes
 
-## Highlights
+- Includes the signed Windows SDK shader compiler with both Windows and Linux-Proton builds, avoiding Wine HLSL parser and unsupported AO-shader compilation failures.
+- Uses standard HLSL infinity constants in runtime and prepared shaders; preserves the original infinity behavior.
+- Shader failures now name the failing source, entry point and profile.
+- Version manifests identify 0.1.1; HD textures remain a separate unchanged download.
 
-- Optional over-the-shoulder camera, direct mouse aiming, weapon wheel, and rebindable PC controls.
-- In-game display/quality settings, ambient occlusion, selectable frame-rate targets, and optional persistent physics.
-- Mouse-friendly menus, movie/credits skipping, and direct save-slot selection.
-- Portable Windows launcher with ISO selection and installation shader preparation.
-- Separate optional HD textures and rebuilt menu lettering.
+## Packages and installation
 
-## Getting started
+Windows: extract the full Windows-x64 ZIP, open Precog Edition Launcher.exe, select INSTALL GAME, choose your supported USA Xbox ISO and finish shader preparation.
+Linux/Steam Deck: extract Linux-Proton.tar.gz and follow GameData/linux/README.txt. Setup is Python/Tk; the game and shader compiler run through Proton. Steam Deck hardware gameplay remains unverified.
 
-Download and fully extract the Windows-x64 ZIP. Open **Precog Edition Launcher.exe → INSTALL GAME**, select your supported USA Xbox ISO, and let installation and shader preparation finish. Then select **PLAY GAME**.
+No ISO, original game assets, saves, settings, HD textures or machine caches are included in either build. The source ZIP excludes original and generated game code. Supply your own supported disc image.
 
-The ISO stays in the top-level **assets** folder. Original game assets are not included. The HD pack is a separate optional download, installed through **Launcher → Options → Install HD Textures** with the game closed.
+For an existing 0.1.0 installation, back up saves/settings, close the game and launcher, and merge the new platform package over the existing installation. Do not replace or delete assets, GameData/hdd, GameData/settings.toml, or GameData/textures. Rerun setup if requested. No additional ISO preparation is needed for an intact installation. The 0.1.0 updater cannot admit the newly added compiler DLL; use this full-package upgrade for this transition.
 
-The Linux-Proton tar.gz is experimental: run `sh "Play Precog Edition.sh"` with Python/Tk, Steam, and Proton installed. The setup window is native Linux; the game and shader compiler use Proton. Source downloads are for development, not direct play.
+The optional HD pack is unchanged and is **not re-uploaded with 0.1.1**. If it is already installed, keep it; no download or reinstall is needed. New users can download the existing 0.1.0 pack:
 
-## Candidate checks
+- [HD pack — part 1](https://github.com/linkssy2/MinorityReportEverybodyRunsPrecogEdition/releases/download/v0.1.0/Minority-Report-Everybody-Runs-Precog-Edition-0.1.0-HD-Textures.zip.001)
+- [HD pack — part 2](https://github.com/linkssy2/MinorityReportEverybodyRunsPrecogEdition/releases/download/v0.1.0/Minority-Report-Everybody-Runs-Precog-Edition-0.1.0-HD-Textures.zip.002)
+- [HD pack — part 3](https://github.com/linkssy2/MinorityReportEverybodyRunsPrecogEdition/releases/download/v0.1.0/Minority-Report-Everybody-Runs-Precog-Edition-0.1.0-HD-Textures.zip.003)
 
-The packaged runtime passed archive/content/hash checks, updater tests, Linux installation-logic tests, and packaged preparation of 176 shader programs. Windows save selection was checked in a 60 FPS recording: Checking transitions directly to Select Slot, with Cancel and Back working.
+Download all three parts and follow the [joining and installation instructions](https://github.com/linkssy2/MinorityReportEverybodyRunsPrecogEdition/blob/main/docs/HD-DOWNLOAD.md). Restoration remains incomplete.
 
-Linux gameplay, broad physical controller coverage, high-FPS gameplay/audio, and live jetpack inversion testing remain incomplete. HD restoration and shader coverage remain ongoing. No zero-stutter guarantee.
+## Verification and limits
 
-## Downloads
+The updated Windows runtime reached title/main menu in an isolated startup session and closed with Exit 0. Windows helper and Wine 11 checks cover all 176 shader programs, warm cache and installation receipts. Windows regression checks cover invalid sources, corrupt caches, failure recovery, shader bytecode equivalence, and launcher/updater behavior. Archive checks are recorded alongside the packages.
 
-- **Windows-x64.zip:** Windows game and launcher. Supply your own supported USA Xbox ISO.
-- **Linux-Proton.tar.gz:** experimental Linux installer and Proton runtime. Steam Deck is intended through Proton, but untested on hardware. This is not a native Linux game port.
-- **Source.zip:** maintained source and dependencies; no original game data or generated game code. Clean source rebuild remains unverified.
-- **HD-Textures.zip.001 / .002 / .003:** download **all three** and [join them](https://github.com/linkssy2/MinorityReportEverybodyRunsPrecogEdition/blob/main/docs/HD-DOWNLOAD.md) before installing. Separate and optional.
-- **SHA256SUMS.txt:** checksums for downloadable files and the assembled HD ZIP.
-
-The archive layout, hashes, platform contents, and full HD ZIP CRC passed validation. The build packages exclude original game assets, ISO, saves, personal settings and HD replacements.
+Not claimed: Steam Deck/Proton gameplay acceptance, full campaign verification, all controller hardware, zero stutter, or a clean source rebuild.
