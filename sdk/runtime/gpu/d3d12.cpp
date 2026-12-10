@@ -39,7 +39,7 @@
 #include "core/log.h"
 #include "core/input.h"
 #include "gpu/backend.h"
-#include "gpu/gtao.h"
+#include "gpu/cacao.h"
 #include "gpu/ext.h"
 #include "gpu/shaders.h"
 #include "gpu/sampler_policy.h"
@@ -372,8 +372,8 @@ constexpr uint32_t kSigSampleBytes = 64;
 uint64_t MemSig(uint32_t data, uint32_t total) {
     const uint8_t* p = static_cast<const uint8_t*>(kernel::HostPtr(data));
     uint64_t sig = Hash(&total, sizeof(total));
-    g_perf.sigs++;
-    g_perf.sig_bytes += total <= kSigWholeMax ? total : kSigSamples * kSigSampleBytes;
+    if (diag::Perf()) g_perf.sigs++;
+    if (diag::Perf()) g_perf.sig_bytes += total <= kSigWholeMax ? total : kSigSamples * kSigSampleBytes;
     if (total <= kSigWholeMax) return Hash(p, total, sig);
     for (uint32_t i = 0; i < kSigSamples; i++) {
         const uint8_t* sample = p + uint64_t(total - kSigSampleBytes) * i / (kSigSamples - 1);
@@ -414,7 +414,8 @@ struct Tex {
     uint64_t frame = 0;
     uint64_t palette = 0;  // hash of the colours a P8 texture was decoded with
     uint8_t flags = 0;  // Extension::Decoded's
-    const Tex* swap = nullptr;  // the texture pack's image drawn in its place
+    Tex* swap = nullptr;  // the texture pack's image drawn in its place
+    std::chrono::steady_clock::time_point used{};
     uint64_t pack_key = 0;      // its pack image is still loading
     uint32_t pack_gen = 0;      // texturedumper::Generation the key was taken at, 0 after new bytes
 };
@@ -652,6 +653,7 @@ private:
     void BuildPipelineKey(const State& s, const Assembled& a, uint64_t vh, uint64_t ph, PsoKey& k);
     void KeyDepthStencil(const State& s, const Assembled& a, PsoKey& k);
     ID3D12PipelineState* EnsurePipeline(const PsoKey& k, ID3DBlob* vs, ID3DBlob* ps);
+    void PrewarmPipelines();
     void FillPipelineDesc(const PsoKey& k, ID3DBlob* vs, ID3DBlob* ps, D3D12_GRAPHICS_PIPELINE_STATE_DESC& d) const;
     void ExpandPoints(D3D12_GRAPHICS_PIPELINE_STATE_DESC& d);
     float TargetScale() const;  // host pixels per console pixel of the bound target
@@ -709,11 +711,12 @@ private:
     void BlitFrame(Target& t);
     void RenderUi();
     void ReleaseOldTextures();
+    void ReportMemory();
     void ResetFrame();
     void CountFps();
     void ApplySettings();
-    Gtao gtao_;
-    bool gtao_active_ = false;
+    Cacao cacao_;
+    bool cacao_active_ = false;
     ComPtr<ID3D12Resource> Shrink(ID3D12Resource* src, D3D12_RESOURCE_STATES& st, DXGI_FORMAT fmt, uint32_t w,
                                   uint32_t h, const ShrinkOptions& o = {});
     bool ReadBack(ID3D12Resource* res, uint32_t w, uint32_t h, std::vector<uint8_t>& out);
@@ -819,6 +822,7 @@ private:
     std::unordered_map<uint64_t, ComPtr<ID3DBlob>> blobs_;
     std::unordered_map<uint64_t, uint64_t> shader_src_;  // vertex and pixel program keys to source hash
     std::unordered_map<uint64_t, ComPtr<ID3D12PipelineState>> psos_;
+    bool prewarming_pipelines_ = false;
     std::unordered_map<uint64_t, uint32_t> samplers_;
     uint32_t smp_used_ = 0;
     std::unordered_map<uint64_t, Target> targets_;
@@ -827,7 +831,8 @@ private:
     uint32_t recent_used_next_ = 0;
     DrawBinds binds_;
     std::unordered_map<uint64_t, Tex> textures_;  // by data address, a P8 texture's with its palette's above
-    std::unordered_map<uint64_t, Tex> pack_textures_;  // texture pack images by key, kept for the run
+    std::unordered_map<uint64_t, Tex> pack_textures_;  // shared pack images, retired after idle time
+    std::chrono::steady_clock::time_point texture_sweep_{};
     std::unordered_map<uint64_t, ComPtr<ID3D12PipelineState>> blit_psos_;
     Extension* ext_ = nullptr;
     // one frame capture: every draw in a text file, each target as the frame leaves it, the textures it read
@@ -932,7 +937,7 @@ bool D3D12Backend::Init(uint32_t width, uint32_t height) {
     LoadSettings();
     Begin();
     LOGI("d3d12: %ux%u guest, %ux%u window, render scale %.3f", width, height, bb_w_, bb_h_, scale_);
-    for (const auto& shader : Gtao::ShaderSources()) {
+    for (const auto& shader : Cacao::ShaderSources()) {
         uint64_t hash;
         if (!Compile(shader.source,shader.entry,shader.profile,hash))
             LOGE("ambient occlusion: shader preparation failed: %s",shader.entry);
@@ -940,16 +945,17 @@ bool D3D12Backend::Init(uint32_t width, uint32_t height) {
     // Bytecode alone does not prepare driver PSOs. Build the common AO output
     // pipelines before gameplay; uncommon formats still use the normal fallback.
     if (app::Get().ambient_occlusion) {
-        const auto started = PerfClock::now();
+        const auto started = diag::Perf() ? PerfClock::now() : PerfClock::time_point{};
         unsigned prepared = 0;
         for (auto format : {DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM}) {
-            prepared += gtao_.Prepare(dev_.Get(), format, {msaa_samples_, 0},
+            prepared += cacao_.Prepare(dev_.Get(), format, {msaa_samples_, 0},
                 [&](const std::string& source, const char* entry, const char* profile) {
                     uint64_t hash; return Compile(source, entry, profile, hash);
                 });
         }
         LOGR("ambient occlusion: startup pipeline preparation formats=%u ms=%.3f", prepared, PerfMs(started));
     }
+    PrewarmPipelines();
     return true;
 }
 
@@ -1177,14 +1183,14 @@ void D3D12Backend::SetBlitTarget(D3D12_CPU_DESCRIPTOR_HANDLE rtv, uint32_t w, ui
 
 D3D12Backend::Alloc D3D12Backend::Upload(uint64_t size, uint64_t align) {
     Frame& f = CurrentFrame();
-    g_perf.upload += size;
+    if (diag::Perf()) g_perf.upload += size;
     uint64_t o = (f.used + align - 1) & ~(align - 1);
     if (o + size <= kUploadSize) {
         f.used = o + size;
         return {f.upload.Get(), o, f.map + o, f.upload->GetGPUVirtualAddress() + o};
     }
     // too big for the ring: a buffer of its own, released with the frame
-    g_perf.overflow++;
+    if (diag::Perf()) g_perf.overflow++;
     ComPtr<ID3D12Resource> r;
     D3D12_HEAP_PROPERTIES hp{D3D12_HEAP_TYPE_UPLOAD};
     constexpr uint64_t kOwnAlign = 0x10000;  // a committed buffer's size granularity
@@ -1333,7 +1339,7 @@ Target* D3D12Backend::EnsureTarget(const Surface& s, bool depth) {
     t.gw = slot.gw;
     t.gh = slot.gh;
     if (!CreateTargetResource(t, s)) return nullptr;
-    g_perf.targets++;
+    if (diag::Perf()) g_perf.targets++;
     // an empty pool drops the new resource with t
     if (!CreateTargetView(t)) return nullptr;
     t.data = slot.data;
@@ -1494,7 +1500,7 @@ ComPtr<ID3D12Resource> D3D12Backend::CreatePixelTexture(const std::vector<uint8_
 // CPU pixels of a color surface into its host target, scaled
 void D3D12Backend::UploadTarget(Target& t, const Surface& s) {
     DiscardDrawOutline(&t, "upload");
-    g_perf.rtups++;
+    if (diag::Perf()) g_perf.rtups++;
     TextureDesc d;
     if (!Describe(s.header, d) || Format(d.format).depth) return;
     std::vector<uint8_t> px;
@@ -1718,6 +1724,7 @@ bool WriteShaderCache(const ShaderDigest& key, ID3DBlob* code) noexcept {
 // Opt-in catalogue capture includes disk hits and every stage, unlike F3's
 // single-frame VS/PS capture. Failure must never affect rendering.
 void CaptureShaderProgram(const std::string& source, const char* entry, const char* profile) noexcept {
+#ifndef XBE_QUIET_RELEASE
     try {
         static const std::filesystem::path directory = [] {
             const auto* value = _wgetenv(L"XBE_SHADER_CAPTURE_DIR");
@@ -1745,6 +1752,7 @@ void CaptureShaderProgram(const std::string& source, const char* entry, const ch
         // No replacement: another capture process may already have published it.
         if (!MoveFileExW(temporary.c_str(), path.c_str(), 0)) DeleteFileW(temporary.c_str());
     } catch (...) {}
+#endif
 }
 
 ID3DBlob* D3D12Backend::Compile(const std::string& src, const char* entry, const char* profile, uint64_t& hash) {
@@ -1770,7 +1778,7 @@ ID3DBlob* D3D12Backend::Compile(const std::string& src, const char* entry, const
     const auto compile_started = diag::Perf() ? PerfClock::now() : PerfClock::time_point{};
     {
         PerfScope perf_compile{g_perf.compile};
-        g_perf.shaders++;
+        if (diag::Perf()) g_perf.shaders++;
         hr = D3DCompile(src.data(), src.size(), nullptr, nullptr, nullptr, entry, profile, flags1, flags2, &code, &err);
     }
     if (diag::Perf()) LOGR("SHADER compile source=%016llX profile=%s entry=%s bytes=%zu ms=%.3f result=%08X",
@@ -2073,6 +2081,98 @@ float D3D12Backend::RenderTargetShift(const State& s, const DrawShaders& sh) con
     return offset ? -0.5f * TargetScale() : 0.0f;
 }
 
+// Recipes contain portable DXBC and state, never driver-specific pipeline blobs.
+// Increment the version whenever PsoKey or its interpretation/root signature changes.
+struct PipelineRecipeHeader {
+    char magic[8];
+    uint32_t version, key_size, vs_size, ps_size;
+    ShaderDigest checksum;
+};
+
+bool DecodePipelineRecipe(const std::vector<uint8_t>& bytes, PsoKey& key,
+                          ComPtr<ID3DBlob>& vs, ComPtr<ID3DBlob>& ps) {
+    if (bytes.size() < sizeof(PipelineRecipeHeader) + sizeof(PsoKey)) return false;
+    PipelineRecipeHeader header{};
+    std::memcpy(&header, bytes.data(), sizeof(header));
+    if (std::memcmp(header.magic, "XBEPSO01", 8) || header.version != 1 || header.key_size != sizeof(PsoKey) ||
+        header.vs_size > kShaderBlobLimit || header.ps_size > kShaderBlobLimit ||
+        uint64_t(sizeof(header)) + sizeof(PsoKey) + header.vs_size + header.ps_size != bytes.size()) return false;
+    const auto* payload = bytes.data() + sizeof(header);
+    ShaderDigest checksum{};
+    if (!ShaderDigestOf(payload, bytes.size() - sizeof(header), checksum) || checksum != header.checksum) return false;
+    std::memcpy(&key, payload, sizeof(key));
+    if (key.regs > 0xffff || key.topo > 2 || key.has_rt > 1 || key.has_ds > 1 || key.outline > 1 ||
+        key.blend > 1 || key.zen > 1 || key.zwrite > 1 || key.sten > 1 || key.ccw > 1 ||
+        !std::isfinite(key.zslope) || (key.samples != 1 && key.samples != 2 && key.samples != 4)) return false;
+    const auto* vertex = payload + sizeof(key);
+    const auto* pixel = vertex + header.vs_size;
+    if (!ShaderBytecode(vertex, header.vs_size) || !ShaderBytecode(pixel, header.ps_size)) return false;
+    ComPtr<ID3DBlob> v, p;
+    if (FAILED(D3DCreateBlob(header.vs_size, &v)) || FAILED(D3DCreateBlob(header.ps_size, &p))) return false;
+    std::memcpy(v->GetBufferPointer(), vertex, header.vs_size);
+    std::memcpy(p->GetBufferPointer(), pixel, header.ps_size);
+    vs = std::move(v); ps = std::move(p);
+    return true;
+}
+
+void CapturePipelineRecipe(const PsoKey& key, ID3DBlob* vs, ID3DBlob* ps) noexcept {
+#ifndef XBE_QUIET_RELEASE
+    try {
+        const char* directory = std::getenv("XBE_PIPELINE_CAPTURE_DIR");
+        if (!directory || !*directory || !vs || !ps ||
+            !ShaderBytecode(vs->GetBufferPointer(), vs->GetBufferSize()) ||
+            !ShaderBytecode(ps->GetBufferPointer(), ps->GetBufferSize())) return;
+        PipelineRecipeHeader header{{'X','B','E','P','S','O','0','1'}, 1, sizeof(key),
+            uint32_t(vs->GetBufferSize()), uint32_t(ps->GetBufferSize()), {}};
+        std::vector<uint8_t> bytes(sizeof(header) + sizeof(key) + header.vs_size + header.ps_size);
+        auto* payload = bytes.data() + sizeof(header);
+        std::memcpy(payload, &key, sizeof(key));
+        std::memcpy(payload + sizeof(key), vs->GetBufferPointer(), header.vs_size);
+        std::memcpy(payload + sizeof(key) + header.vs_size, ps->GetBufferPointer(), header.ps_size);
+        if (!ShaderDigestOf(payload, bytes.size() - sizeof(header), header.checksum)) return;
+        std::memcpy(bytes.data(), &header, sizeof(header));
+        char name[32]; std::snprintf(name, sizeof(name), "%016llx.pso", static_cast<unsigned long long>(Hash(&key, sizeof(key))));
+        auto path = std::filesystem::u8path(directory) / name;
+        std::filesystem::create_directories(path.parent_path());
+        auto temp = path; temp += L".tmp." + std::to_wstring(GetCurrentProcessId());
+        std::ofstream file(temp, std::ios::binary | std::ios::trunc);
+        file.write(reinterpret_cast<const char*>(bytes.data()), bytes.size()); file.close();
+        if (file) MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+    } catch (...) { /* Optional capture must never affect rendering. */ }
+#endif
+}
+
+void D3D12Backend::PrewarmPipelines() {
+    const auto started = diag::Perf() ? PerfClock::now() : PerfClock::time_point{};
+    unsigned prepared = 0, rejected = 0, seen = 0;
+    uint64_t total = 0;
+    prewarming_pipelines_ = true;
+    try {
+        const auto directory = app::ExeDir() / "pipeline-recipes";
+        if (std::filesystem::is_directory(directory)) {
+            for (const auto& entry : std::filesystem::directory_iterator(directory)) {
+                if (entry.path().extension() != ".pso" || !entry.is_regular_file()) continue;
+                if (++seen > 4096) break;
+                std::ifstream file(entry.path(), std::ios::binary | std::ios::ate);
+                const auto size = file.tellg();
+                if (size <= 0 || size > (32 << 20) || total + uint64_t(size) > (128u << 20)) { ++rejected; continue; }
+                total += uint64_t(size);
+                std::vector<uint8_t> bytes(static_cast<size_t>(size));
+                file.seekg(0);
+                PsoKey key{}; ComPtr<ID3DBlob> vs, ps;
+                if (!file.read(reinterpret_cast<char*>(bytes.data()), bytes.size()) ||
+                    !DecodePipelineRecipe(bytes, key, vs, ps)) { ++rejected; continue; }
+                // Captured multisampled passes follow the selected MSAA level.
+                // Single-sample passes (menus/offscreen) remain single-sample.
+                if (key.samples != 1) key.samples = msaa_samples_;
+                if (EnsurePipeline(key, vs.Get(), ps.Get())) ++prepared; else ++rejected;
+            }
+        }
+    } catch (...) { ++rejected; }
+    prewarming_pipelines_ = false;
+    LOGR("pipeline preparation: ready=%u rejected=%u ms=%.3f", prepared, rejected, PerfMs(started));
+}
+
 ID3D12PipelineState* D3D12Backend::EnsurePipeline(const PsoKey& k, ID3DBlob* vs, ID3DBlob* ps) {
     uint64_t h = Hash(&k, sizeof(k));
     auto it = psos_.find(h);
@@ -2084,14 +2184,18 @@ ID3D12PipelineState* D3D12Backend::EnsurePipeline(const PsoKey& k, ID3DBlob* vs,
     FillPipelineDesc(k, vs, ps, d);
     if (k.topo == uint32_t(Topology::Points)) ExpandPoints(d);
     ComPtr<ID3D12PipelineState> pso;
-    g_perf.psos++;
+    if (diag::Perf()) g_perf.psos++;
     const auto pipeline_started = diag::Perf() ? PerfClock::now() : PerfClock::time_point{};
     if (FAILED(dev_->CreateGraphicsPipelineState(&d, IID_PPV_ARGS(&pso)))) LOGE("d3d12: pipeline creation failed");
     if (diag::Perf()) {
         const double milliseconds = std::chrono::duration<double, std::milli>(PerfClock::now() - pipeline_started).count();
         if (milliseconds >= 2.0) LOGR("PIPELINE create key=%016llX samples=%u ms=%.3f", static_cast<unsigned long long>(h), k.samples, milliseconds);
     }
-    psos_[h] = pso;
+    // A failed optional recipe must not poison the normal draw's retry.
+    if (pso) {
+        psos_[h] = pso;
+        if (!prewarming_pipelines_) CapturePipelineRecipe(k, vs, ps);
+    }
     return pso.Get();
 }
 
@@ -2145,7 +2249,7 @@ bool SameTexture(const Tex& tx, const TextureDesc& d) {
 
 // false when the texture could not be made, its entry dropped
 bool D3D12Backend::CreateTexture(Tex& tx, const TextureDesc& d, const FormatInfo& fi, uint64_t key) {
-    g_perf.newtex++;
+    if (diag::Perf()) g_perf.newtex++;
     if (tx.res) CurrentFrame().garbage.push_back(tx.res);
     tx = Tex{};
     tx.d = d;
@@ -2280,13 +2384,13 @@ ID3D12Resource* D3D12Backend::BindGuestTexture(const State& s, int stage, const 
         tx.frame = presents_ + 1;
         tx.palette = palette.hash;
         const uint8_t* p = static_cast<const uint8_t*>(kernel::HostPtr(d.data));
-        auto perf_t = PerfClock::now();
+        auto perf_t = diag::Perf() ? PerfClock::now() : PerfClock::time_point{};
         uint64_t sig = MemSig(d.data, total) ^ DirtyEpoch(d.data) ^ palette.hash;
-        g_perf.sig += PerfMs(perf_t);
+        if (diag::Perf()) g_perf.sig += PerfMs(perf_t);
         if (sig != tx.sig || !same) {
             PerfScope perf_up{g_perf.texup};
-            g_perf.texups++;
-            g_perf.texup_bytes += total;
+            if (diag::Perf()) g_perf.texups++;
+            if (diag::Perf()) g_perf.texup_bytes += total;
             tx.sig = sig;
             UploadTexture(tx, d, fi, p, colours, same);
             tx.pack_gen = 0;
@@ -2294,6 +2398,8 @@ ID3D12Resource* D3D12Backend::BindGuestTexture(const State& s, int stage, const 
     }
     if (tx.pack_gen != texturedumper::Generation()) LatchPackKey(tx, d, fi, colours);
     if (tx.pack_key) LatchPackImage(tx);
+    tx.used = std::chrono::steady_clock::now();
+    if (tx.swap) tx.swap->used = tx.used;
     const Tex& drawn = tx.swap ? *tx.swap : tx;
     FillTextureView(drawn, d, stages.sv[stage]);
     if (fi.depth) info.shadow = ShadowDepthKind(d.format);
@@ -3116,8 +3222,8 @@ bool D3D12Backend::AssembleDraw(const State& s, uint32_t prim, uint32_t start, u
         PerfScope perf_assemble{g_perf.assemble};
         assembled = Assemble(s, prim, start, count, indices, a);
     }
-    g_perf.verts += a.vertex_count;
-    g_perf.raw += a.vertices.empty();
+    if (diag::Perf()) g_perf.verts += a.vertex_count;
+    if (diag::Perf()) g_perf.raw += a.vertices.empty();
     return assembled;
 }
 
@@ -3185,7 +3291,7 @@ void D3D12Backend::DeliverReports() {
 
 void D3D12Backend::DiscardDrawOutline(const Target* target, const char* reason, uint32_t flags) {
     if (target && target != outline_.color && target != outline_.depth) return;
-    static const bool trace = [] { const char* v=std::getenv("MR_CAMERA_TRACE"); return v&&!std::strcmp(v,"1"); }();
+    static const bool trace = [] { const char* v=diag::Environment("MR_CAMERA_TRACE"); return v&&!std::strcmp(v,"1"); }();
     // Trace effective invalidation only. Successful scene completion has no reason
     // and cannot consume a diagnostic budget intended for lost selections.
     if (trace && reason && outline_.color && outline_.depth) {
@@ -3229,7 +3335,7 @@ bool D3D12Backend::PrepareDrawOutline(const State& s) {
     const bool selected = s.draw_accent[3] > 0;
     // shortcut: the mask uses scene depth; selected translucent/no-depth-write layers stay native.
     const bool writes_depth = s.rs[kRsZEnable] && SimpleState(s,kMZWriteEnable);
-    static const bool trace = [] { const char* v=std::getenv("MR_CAMERA_TRACE"); return v&&!std::strcmp(v,"1"); }();
+    static const bool trace = [] { const char* v=diag::Environment("MR_CAMERA_TRACE"); return v&&!std::strcmp(v,"1"); }();
     if (trace && outline_.trace_rows<256) {
         if (selected) {
             ++outline_.trace_selected;
@@ -3309,7 +3415,7 @@ ID3D12PipelineState* D3D12Backend::EnsureDrawOutlinePipeline(DXGI_FORMAT format,
 // The native caller ends the complete scene before HUD rendering/depth reuse.
 void D3D12Backend::FinishDrawOutline() {
     {
-        static const bool trace = [] { const char* v=std::getenv("MR_CAMERA_TRACE"); return v&&!std::strcmp(v,"1"); }();
+        static const bool trace = [] { const char* v=diag::Environment("MR_CAMERA_TRACE"); return v&&!std::strcmp(v,"1"); }();
         const bool ready=outline_.color&&outline_.depth;
         const uint32_t path=unsigned(ready)|(unsigned(outline_.trace_supported>0)<<1)|
             (unsigned(outline_.trace_selected>outline_.trace_supported)<<2);
@@ -3378,15 +3484,15 @@ void D3D12Backend::AmbientOcclusion(const State& s, const std::array<float, 16>&
     if (!read.res) { Begin(); return; }
     Transition(read.res, *read.state, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     Transition(color->res.Get(), color->state, D3D12_RESOURCE_STATE_RENDER_TARGET);
-    const Gtao::Input input{read.res, read.fmt, color->res.Get(), View(*color), color->fmt, region, projection, true};
-    auto result = gtao_.Execute(dev_.Get(), cl_.Get(), input,
+    const Cacao::Input input{read.res, read.fmt, color->res.Get(), View(*color), color->fmt, region, projection, true};
+    auto result = cacao_.Execute(dev_.Get(), cl_.Get(), input,
         [&](const std::string& source, const char* entry, const char* profile) {
             uint64_t hash;
             return Compile(source, entry, profile, hash);
         });
     if (result.lifetime) {
         CurrentFrame().effects.push_back(std::move(result.lifetime));
-        gtao_active_ = true;
+        cacao_active_ = true;
     }
     {
         static unsigned reports = 0;
@@ -3401,7 +3507,7 @@ void D3D12Backend::AmbientOcclusion(const State& s, const std::array<float, 16>&
 
 void D3D12Backend::Draw(const State& s, uint32_t prim, uint32_t start, uint32_t count, const uint8_t* indices) {
     PerfScope perf_draw{g_perf.draw};
-    g_perf.draws++;
+    if (diag::Perf()) g_perf.draws++;
     if (cap_) CapStep(s.rt);
     if (DepthCopy(s)) return;
     DrawEnd draw_end{ext_};
@@ -3448,7 +3554,7 @@ void D3D12Backend::Draw(const State& s, uint32_t prim, uint32_t start, uint32_t 
     UploadConstants(s, sh, k, stages, size, c);
     if (ext_) binds_ = {};
 
-    if (cap_) {
+    if (diag::Enabled && cap_) {
         CaptureDraw(s, prim, count, k, c, stages);
         EndDrawCapture(s, a, count, c);
         CaptureShaders(s, a, sh, pk);
@@ -3878,27 +3984,42 @@ void D3D12Backend::DrawFrame(Target* t, uint32_t bi) {
 }
 
 void D3D12Backend::ReleaseOldTextures() {
-    constexpr uint64_t kSweepEvery = 60;    // presents between sweeps
-    constexpr size_t kTexturesKept = 2048;  // no sweep below this many
-    constexpr uint64_t kIdleFrames = 600;
-    // textures unused for ten seconds go, levels stream theirs in and out
-    if (presents_ % kSweepEvery != 0 || textures_.size() <= kTexturesKept) return;
+    using namespace std::chrono;
+    const auto now = steady_clock::now();
+    if (now - texture_sweep_ < seconds(1)) return;
+    texture_sweep_ = now;
+    // Wall time still retires old levels when GPU pressure has reduced FPS.
+    const auto cutoff = now - seconds(10);
     for (auto it = textures_.begin(); it != textures_.end();) {
-        if (it->second.frame + kIdleFrames < presents_) {
+        if (it->second.used < cutoff) {
             CurrentFrame().garbage.push_back(it->second.res);
             it = textures_.erase(it);
         } else {
             ++it;
         }
     }
+    for (auto it = pack_textures_.begin(); it != pack_textures_.end();) {
+        if (it->second.used >= cutoff) { ++it; continue; }
+        // Clear every alias before erasing the node. Re-key on next use, and
+        // let the loader request the image again rather than stay Loading forever.
+        for (auto& [key, texture] : textures_) {
+            if (texture.swap == &it->second) {
+                texture.swap = nullptr;
+                texture.pack_gen = 0;
+            }
+        }
+        texturedumper::Release(it->first);
+        CurrentFrame().garbage.push_back(it->second.res);
+        it = pack_textures_.erase(it);
+    }
 }
 
 void D3D12Backend::ResetFrame() {
     Frame& f = CurrentFrame();
     if (f.fence && fence_->GetCompletedValue() < f.fence) {
-        auto perf_wait = PerfClock::now();
+        auto perf_wait = diag::Perf() ? PerfClock::now() : PerfClock::time_point{};
         WaitFence(f.fence);
-        g_perf.wait += PerfMs(perf_wait);
+        if (diag::Perf()) g_perf.wait += PerfMs(perf_wait);
     }
     f.alloc->Reset();
     f.garbage.clear(); f.effects.clear();
@@ -3920,6 +4041,7 @@ void D3D12Backend::CountFps() {
 }
 
 void LogPerf() {
+#ifndef XBE_QUIET_RELEASE
     static PerfClock::time_point perf_start = PerfClock::now();
     static uint64_t perf_frames = 0;
     perf_frames++;
@@ -3955,6 +4077,23 @@ void LogPerf() {
         perf_start = PerfClock::now();
         perf_frames = 0;
     }
+#endif
+}
+
+void D3D12Backend::ReportMemory() {
+#ifndef XBE_QUIET_RELEASE
+    static auto last = PerfClock::now();
+    if (PerfMs(last) < 1000) return;
+    last = PerfClock::now();
+    ComPtr<IDXGIAdapter3> adapter;
+    DXGI_QUERY_VIDEO_MEMORY_INFO local{}, shared{};
+    if (FAILED(factory_->EnumAdapterByLuid(dev_->GetAdapterLuid(), IID_PPV_ARGS(&adapter)))) return;
+    const HRESULT a=adapter->QueryVideoMemoryInfo(0,DXGI_MEMORY_SEGMENT_GROUP_LOCAL,&local);
+    const HRESULT b=adapter->QueryVideoMemoryInfo(0,DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL,&shared);
+    LOGR("memory: local_hr=%08X local_mib=%.1f budget_mib=%.1f shared_hr=%08X shared_mib=%.1f textures=%zu hd=%zu targets=%zu",
+        unsigned(a),local.CurrentUsage/1048576.0,local.Budget/1048576.0,unsigned(b),shared.CurrentUsage/1048576.0,
+        textures_.size(),pack_textures_.size(),targets_.size());
+#endif
 }
 
 void D3D12Backend::Present(const Surface& front) {
@@ -3962,7 +4101,7 @@ void D3D12Backend::Present(const Surface& front) {
     DiscardDrawOutline(nullptr, "frame_end");  // never carry an unfinished scene's selection into another frame
     if (cap_) {
         FinishCapture(front);
-    } else if (g_capture.exchange(false) && CaptureOn()) {
+    } else if (diag::Enabled && g_capture.exchange(false) && CaptureOn()) {
         StartCapture();
     }
     ResizeSwap();
@@ -3978,17 +4117,19 @@ void D3D12Backend::Present(const Surface& front) {
     present_fence_[presents_ % (kFrames + 1)].store(fence_value_);
     DeliverReports();
     bool vsync = app::Get().vsync;
-    auto perf_swap = PerfClock::now();
+    auto perf_swap = diag::Perf() ? PerfClock::now() : PerfClock::time_point{};
     swap_->Present(vsync ? 1 : 0, !vsync && tearing_ ? DXGI_PRESENT_ALLOW_TEARING : 0);
-    g_perf.swap += PerfMs(perf_swap);
+    if (diag::Perf()) g_perf.swap += PerfMs(perf_swap);
 
     presents_++;
     presents_seen_.store(presents_);
-    frame_++;
+    // Retire against the just-submitted fence, not the older frame slot that
+    // ResetFrame is about to recycle (especially important after a long stall).
     ReleaseOldTextures();
+    frame_++;
     ResetFrame();
     CountFps();
-    if (diag::Perf()) LogPerf();
+    if (diag::Perf()) { LogPerf(); ReportMemory(); }
     ApplySettings();
 }
 
@@ -3999,7 +4140,7 @@ void D3D12Backend::WaitGpuFrame(uint64_t n) {
 }
 
 void D3D12Backend::ApplySettings() {
-    if (gtao_active_ && !app::Get().ambient_occlusion) { gtao_.Reset(); gtao_active_=false; }
+    if (cacao_active_ && !app::Get().ambient_occlusion) { cacao_.Reset(); cacao_active_=false; }
     if (texturedumper::Update()) ReleasePackTextures();
     float want = app::RenderScale(guest_h_);
     bool remake = ext_ && ext_->Settings();
@@ -4008,7 +4149,7 @@ void D3D12Backend::ApplySettings() {
     if (std::fabs(want - scale_) > 1e-4f || remake || msaa_changed) {
         Flush();
         DiscardDrawOutline(nullptr, "settings");
-        gtao_.Reset(); gtao_active_=false;
+        cacao_.Reset(); cacao_active_=false;
         if (msaa_changed) {
             msaa_requested_ = requested;
             msaa_samples_ = SelectSamples(requested);
@@ -4052,7 +4193,7 @@ void D3D12Backend::Sync(uint32_t data, uint32_t) {
     auto it = targets_.find(TargetMapKey(data, false));
     if (it == targets_.end() || !it->second.drawn || TargetStale(data)) return;
     PerfScope perf_sync{g_perf.sync};
-    g_perf.syncs++;
+    if (diag::Perf()) g_perf.syncs++;
     if (diag::Perf()) {
         LOG_FIRST(16, "perf: read-back of %08X (%ux%u guest, %ux%u host)", data, it->second.gw, it->second.gh,
                   it->second.w, it->second.h);
@@ -4171,7 +4312,7 @@ void D3D12Backend::RecordLate(uint32_t data) {
     if (it == targets_.end() || TargetStale(data)) return;
     Target& t = it->second;
     PerfScope perf_sync{g_perf.sync};
-    g_perf.lates++;
+    if (diag::Perf()) g_perf.lates++;
     // what DeliverLate or Sync left in guest memory is no CPU write to upload back
     t.sig = MemSig(t.data, t.bytes);
     t.read.clear();
@@ -4199,7 +4340,7 @@ ComPtr<ID3D12Resource> D3D12Backend::Shrink(ID3D12Resource* src, D3D12_RESOURCE_
     cv.Format = td.Format;
     ComPtr<ID3D12Resource> down = o.into;
     D3D12_RESOURCE_STATES down_state = o.into ? o.into_state : D3D12_RESOURCE_STATE_RENDER_TARGET;
-    g_perf.shrinks++;
+    if (diag::Perf()) g_perf.shrinks++;
     if (free_rtv_.empty()) return nullptr;
     if (down) {
         Transition(down.Get(), down_state, D3D12_RESOURCE_STATE_RENDER_TARGET);

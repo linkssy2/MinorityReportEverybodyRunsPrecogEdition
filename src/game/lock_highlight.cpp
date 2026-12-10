@@ -40,7 +40,7 @@ thread_local size_t depth=0,overflow=0;
 thread_local std::array<float,4> overflow_previous{};
 
 bool TraceEnabled() {
-    static const bool enabled=[] {const char* v=std::getenv("MR_CAMERA_TRACE");return v&&!std::strcmp(v,"1");}();
+    static const bool enabled=[] {const char* v=diag::Environment("MR_CAMERA_TRACE");return v&&!std::strcmp(v,"1");}();
     return enabled;
 }
 struct FrameTrace {

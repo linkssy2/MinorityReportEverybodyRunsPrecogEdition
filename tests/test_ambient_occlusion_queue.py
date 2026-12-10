@@ -10,6 +10,7 @@ PREAMBLE = '\n#include <algorithm>\n#include <cmath>\n#include <cstdio>\n#includ
 
 ROOT = Path(__file__).resolve().parents[1]
 SDK = ROOT / 'sdk/runtime'
+PREAMBLE += '\nconst app::GameInfo app::kGame{};\n'
 
 
 class AmbientOcclusionQueueTests(unittest.TestCase):

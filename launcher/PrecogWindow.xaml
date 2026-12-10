@@ -133,6 +133,8 @@
                       <Button x:Name="InstallTextures" Content="INSTALL HD TEXTURES" FontSize="22" Height="64" AutomationProperties.Name="Install HD textures from ZIP"/>
                       <ProgressBar x:Name="InstallProgress" Height="5" Margin="0,8,0,12" Foreground="#98DFF8" Background="#18385A" Visibility="Collapsed" IsIndeterminate="True"/>
                       <Button x:Name="CancelInstall" Content="CANCEL" Visibility="Collapsed"/>
+                      <CheckBox x:Name="Diagnostics" Content="RECORD DIAGNOSTICS FOR NEXT PLAY" Foreground="#F4F58A" FontSize="16" Margin="0,22,0,8" AutomationProperties.Name="Record diagnostics for next play"/>
+                      <TextBlock Text="Optional local support report: build hashes, process memory, CPU time and exit status. Up to one hour; no automatic upload. Keep the launcher open while recording. Off when the launcher restarts." TextWrapping="Wrap" Foreground="#B9D5E5" FontSize="14" Margin="0,0,0,18"/>
                       <Button x:Name="Back" Content="BACK"/>
                     </StackPanel>
                   </ScrollViewer>

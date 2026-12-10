@@ -21,6 +21,7 @@ def run(root,command,game_guard):
     ttk.Label(frame,text='Native Linux setup  •  Game and shader compiler run through Proton').pack()
     message=tk.StringVar(value='Choose Install Game to prepare your copy.');events=queue.Queue();cancel=threading.Event()
     busy=False;closing=False;playing=False
+    diagnostics=tk.BooleanVar(value=False)
     config=root/'GameData/cache/linux-runtime.json'
     def environment():
         env=dict(os.environ)
@@ -54,6 +55,7 @@ def run(root,command,game_guard):
         except (OSError,ValueError,KeyError) as error:
             messagebox.showerror('Precog Edition',str(error)+'\nUse Steam / Proton Location if needed.',parent=window);return
         busy=True;cancel.clear();action.configure(state='disabled');runtime.configure(state='disabled')
+        record=diagnostics.get();diagnostic_toggle.configure(state='disabled')
         stop.configure(state='disabled' if playing else 'normal');bar.start();message.set('Checking installation…' if playing else 'Starting installation…')
         def work():
             try:
@@ -63,7 +65,11 @@ def run(root,command,game_guard):
                         (root/'GameData/cache/linux-install-v1.json').unlink(missing_ok=True)
                         raise ValueError('Shader compiler changed or preparation is incomplete. Select Install Game to refresh it.')
                     events.put('Game running. Close the game to return here.')
-                    if subprocess.call(argv,cwd=root/'GameData',env=env)!=0:raise ValueError('Game exited with an error. See GameData/logs.')
+                    if record:
+                        import support
+                        code=support.run(root,argv,env)
+                    else:code=subprocess.call(argv,cwd=root/'GameData',env=env)
+                    if code!=0:raise ValueError('Game exited with an error. See GameData/logs.')
                 else:installation.install(root,argv,env,selected,events.put,cancel)
                 events.put(('done',None))
             except Exception as error:events.put(('done',str(error)))
@@ -74,7 +80,7 @@ def run(root,command,game_guard):
             while True:
                 item=events.get_nowait()
                 if isinstance(item,tuple):
-                    busy=False;bar.stop();action.configure(state='normal');runtime.configure(state='normal');stop.configure(state='disabled');refresh()
+                    busy=False;bar.stop();action.configure(state='normal');runtime.configure(state='normal');diagnostic_toggle.configure(state='normal');stop.configure(state='disabled');refresh()
                     if item[1]:message.set(item[1])
                     elif playing:message.set('Ready to play.')
                     if closing:window.destroy();return
@@ -89,6 +95,7 @@ def run(root,command,game_guard):
         else:window.destroy()
     action=ttk.Button(frame,text='INSTALL GAME',command=start);action.pack(fill='x',pady=(22,8))
     runtime=ttk.Button(frame,text='STEAM / PROTON LOCATION',command=configure);runtime.pack(fill='x')
+    diagnostic_toggle=ttk.Checkbutton(frame,text='Record local launch diagnostics (optional, no upload)',variable=diagnostics);diagnostic_toggle.pack(pady=(12,0))
     bar=ttk.Progressbar(frame,mode='indeterminate');bar.pack(fill='x',pady=14)
     ttk.Label(frame,textvariable=message,wraplength=720).pack(fill='x')
     stop=ttk.Button(frame,text='CANCEL',state='disabled',command=cancel.set);stop.pack(pady=12)

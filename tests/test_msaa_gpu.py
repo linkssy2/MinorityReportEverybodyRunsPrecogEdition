@@ -63,7 +63,7 @@ class MsaaGpuTests(unittest.TestCase):
             cpp, exe = folder / "test.cpp", folder / "test.exe"
             cpp.write_text(fixture, encoding="utf-8")
             (ROOT / "analysis/msaa-gpu-fixture.cpp").write_text(fixture, encoding="utf-8")
-            r = subprocess.run([compiler, "-std=c++20", "-O1", "-fuse-ld=lld", "-I", str(SDK), str(cpp), str(SDK / "gpu/gtao.cpp"),
+            r = subprocess.run([compiler, "-std=c++20", "-O1", "-fuse-ld=lld", "-I", str(SDK), str(cpp), str(SDK / "gpu/cacao.cpp"),
                                 "-o", str(exe), "-ld3d12", "-ldxgi", "-ld3dcompiler"],
                                capture_output=True, text=True, timeout=90)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -75,7 +75,7 @@ class MsaaGpuTests(unittest.TestCase):
             wrong = fixture.replace("float d = 0;", "float d = 1;").replace("d = max(d, img.Load", "d = min(d, img.Load")
             self.assertNotEqual(wrong, fixture)
             cpp.write_text(wrong, encoding="utf-8")
-            r = subprocess.run([compiler, "-std=c++20", "-O1", "-fuse-ld=lld", "-I", str(SDK), str(cpp), str(SDK / "gpu/gtao.cpp"),
+            r = subprocess.run([compiler, "-std=c++20", "-O1", "-fuse-ld=lld", "-I", str(SDK), str(cpp), str(SDK / "gpu/cacao.cpp"),
                                 "-o", str(exe), "-ld3d12", "-ldxgi", "-ld3dcompiler"], capture_output=True, text=True, timeout=90)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([str(exe)], capture_output=True, text=True, timeout=90)
@@ -103,7 +103,7 @@ PREAMBLE = r'''
 #include <unordered_map>
 #include <vector>
 #include "gpu/ext.h"
-#include "gpu/gtao.h"
+#include "gpu/cacao.h"
 #include "app/app.h"
 using Microsoft::WRL::ComPtr;
 using namespace gpu;
@@ -146,7 +146,7 @@ public:
  struct ExtensionBoundary {bool Settings(){return false;} template<class C>void Reset(C&){} void MakeTarget(const Surface&,bool,uint32_t,uint32_t,float&,DXGI_FORMAT&){} };
  ExtensionBoundary* ext_=nullptr;Target* bound_rt_=nullptr;Target* bound_ds_=nullptr;
  DrawBinds binds_;
- Gtao gtao_; bool gtao_active_=false;
+ Cacao cacao_; bool cacao_active_=false;
  void ReleasePackTextures(){}
  void DiscardDrawOutline(const Target* = nullptr,const char* = nullptr,uint32_t = 0){} // no selected geometry in this resource-only fixture
  void ClearCopiedDrawOutline(const Target&,const D3D12_RECT&){} // no selected geometry in this resource-only fixture

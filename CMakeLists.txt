@@ -5,6 +5,10 @@ project(game LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+option(XBE_QUIET_RELEASE "Compile out runtime tracing and capture" ON)
+if(XBE_QUIET_RELEASE)
+    add_compile_definitions(XBE_QUIET_RELEASE)
+endif()
 
 # the SDK: sdk/ here, two folders up inside the SDK's templates, a checkout beside this repository, else downloaded
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/sdk/cmake/XbeRecomp.cmake)

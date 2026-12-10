@@ -11,6 +11,11 @@ namespace PrecogEdition {
     public static class GameInstallation {
         const string XbeHash="3ebd5be4c69767b9c3e690d0483faca4d5efa36f";
         static string Receipt(string root) { return Path.Combine(root,"cache","launcher-install-v1.txt"); }
+        // Native game/helper loading prefers the compiler beside the executable.
+        static string ShaderCompiler(string root) {
+            string bundled=Path.Combine(root,"d3dcompiler_47.dll");
+            return File.Exists(bundled)?bundled:Path.Combine(Environment.SystemDirectory,"d3dcompiler_47.dll");
+        }
         static string Hash(string path) { using(var sha=SHA1.Create())using(var file=File.OpenRead(path))return BitConverter.ToString(sha.ComputeHash(file)).Replace("-","").ToLowerInvariant(); }
         static string Source(string root) {
             string assets=Path.Combine(Directory.GetParent(Path.GetFullPath(root)).FullName,"assets");
@@ -46,15 +51,15 @@ namespace PrecogEdition {
             }finally{if(File.Exists(temporary))File.Delete(temporary);}
         }
         static string State(string root) {
-            var paths=new List<string>{Source(root),Path.Combine(root,"MinorityReport.exe"),Path.Combine(root,"MinorityReport.dll"),Path.Combine(root,"Precog Shader Prep.exe"),Path.Combine(Environment.SystemDirectory,"d3dcompiler_47.dll")};
+            var paths=new List<string>{Source(root),Path.Combine(root,"MinorityReport.exe"),Path.Combine(root,"MinorityReport.dll"),Path.Combine(root,"Precog Shader Prep.exe"),ShaderCompiler(root)};
             paths.AddRange(Directory.GetFiles(Path.Combine(root,"shader-sources"),"*.hlsl").OrderBy(p=>p,StringComparer.Ordinal));
-            return string.Join("\n",paths.Select(p=>{var f=new FileInfo(p);return f.FullName+"|"+f.Length+"|"+f.LastWriteTimeUtc.Ticks;}));
+            return string.Join("\n",paths.Select(p=>{var f=new FileInfo(p);return f.FullName.ToUpperInvariant()+"|"+f.Length+"|"+f.LastWriteTimeUtc.Ticks;}));
         }
         public static bool Ready(string root) {
             try {return File.ReadAllText(Receipt(root))==State(root) && File.ReadAllText(Path.Combine(root,"cache","shader-install-v1.txt")).Trim()==ShaderIdentity(root);}
             catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
         }
-        static string ShaderIdentity(string root) {return "v1:"+Hash(Path.Combine(root,"Precog Shader Prep.exe"))+":"+Hash(Path.Combine(Environment.SystemDirectory,"d3dcompiler_47.dll"));}
+        static string ShaderIdentity(string root) {return "v1:"+Hash(Path.Combine(root,"Precog Shader Prep.exe"))+":"+Hash(ShaderCompiler(root));}
         static byte[] Read(FileStream file,long offset,int count) {
             if(offset<0 || count<0 || offset>file.Length-count)throw new InvalidDataException("Truncated Xbox image.");
             file.Position=offset;var bytes=new byte[count];int at=0;

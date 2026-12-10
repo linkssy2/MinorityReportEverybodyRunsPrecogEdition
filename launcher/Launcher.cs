@@ -24,6 +24,7 @@ namespace PrecogEdition {
         CancellationTokenSource installation;
         string installationStatus;
         string failure;
+        System.Threading.Tasks.Task diagnosticSession;
         public Window Window { get { return window; } }
         public static string GameDirectory(string directory) {
             string data = Path.Combine(Path.GetFullPath(directory),"GameData");
@@ -95,6 +96,7 @@ namespace PrecogEdition {
             window.PreviewKeyDown += (s,e) => { if (e.Key == Key.Escape && Get<StackPanel>("Help").Visibility == Visibility.Visible) { ShowHelp(false); e.Handled = true; } };
             window.Activated += (s,e) => Refresh();
             window.Closing += (s,e) => { if (installation != null) { installation.Cancel(); e.Cancel = true; installationStatus = "Canceling installation safely…"; Refresh(); } };
+            window.Closing += (s,e) => { if(diagnosticSession!=null && !diagnosticSession.IsCompleted) { e.Cancel=true; failure="Diagnostic recording active. Close the game before closing this launcher.";Refresh(); } };
             timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             timer.Tick += (s,e) => Refresh(); timer.Start();
             window.Closed += (s,e) => { timer.Stop(); motion.Remove(window); };
@@ -112,7 +114,8 @@ namespace PrecogEdition {
                 bool running = GameRunning(); string missing = MissingBuild(root);
                 Get<Button>("Play").IsEnabled = !running && !launching && installation == null && missing == null;
                 Get<Button>("InstallTextures").IsEnabled = !running && !launching && installation == null;
-                Get<Button>("Updates").IsEnabled = !running && !launching && installation == null && File.Exists(Path.Combine(Directory.GetParent(root).FullName,ReleaseUpdate.ManifestName));
+                Get<CheckBox>("Diagnostics").IsEnabled = !running && !launching && installation == null;
+                Get<Button>("Updates").IsEnabled = Environment.GetEnvironmentVariable("RECOMPLAUNCHER")!="1" && !running && !launching && installation == null && File.Exists(Path.Combine(Directory.GetParent(root).FullName,ReleaseUpdate.ManifestName));
                 bool ready=GameInstallation.Ready(root);
                 Get<Button>("Play").Content = running ? "GAME RUNNING" : launching ? "STARTING…" : installation!=null ? "INSTALLING…" : ready ? "PLAY GAME" : "INSTALL GAME";
                 Get<TextBlock>("Status").Text = installationStatus ?? failure ?? (running ? "Game running. Close it before installing HD textures." : missing ?? (ready ? "Ready to play. Your saves and settings are preserved." : "Install your game first. Put your Xbox ISO in assets, then select Install Game."));
@@ -130,9 +133,11 @@ namespace PrecogEdition {
                 string missing = MissingBuild(root);
                 if (missing != null) throw new IOException(missing);
                 launching = true; Refresh();
+                bool diagnostics=Get<CheckBox>("Diagnostics").IsChecked==true;
                 installationStatus="Starting game installation or gameplay…";Refresh();
                 using (var process = await System.Threading.Tasks.Task.Run(()=>StartGame(root))) {
                     if (process == null) throw new IOException("Windows did not start the game.");
+                    if(diagnostics) diagnosticSession=LaunchDiagnostics.Monitor(Process.GetProcessById(process.Id),root);
                     await System.Threading.Tasks.Task.Delay(1800);
                     if (process.HasExited && !GameRunning())
                         throw new IOException("The game closed during startup (exit " + process.ExitCode + "). Check the logs folder inside Game Folder.");

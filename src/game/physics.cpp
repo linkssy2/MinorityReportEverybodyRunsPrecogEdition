@@ -70,7 +70,7 @@ bool HeroContactController(uint8_t* base, uint32_t hero) {
 
 bool Tracing() {
     static const bool enabled = [] {
-        const char* value = std::getenv("MR_PHYSICS_TRACE");
+        const char* value = diag::Environment("MR_PHYSICS_TRACE");
         return value && std::strcmp(value, "1") == 0;
     }();
     return enabled;
@@ -686,7 +686,7 @@ bool MinorityPhysicsEventFull(X86Context& ctx, uint8_t* base) {
     if (!Read(base, 0x2b5e1c, capacity) || !Read(base, 0x2b5e20, count) ||
         count != ctx.edi || count < capacity) return false;
     static std::atomic<unsigned> rows{0};
-    if (rows.fetch_add(1, std::memory_order_relaxed) < 4)
+    if (diag::Enabled && rows.fetch_add(1, std::memory_order_relaxed) < 4)
         LOGR("PHYSICS event capacity reached count=%u capacity=%u; new pair notification skipped", count, capacity);
     return true;
 }
@@ -797,7 +797,7 @@ void MinorityRobotCorpsePhysics(X86Context& ctx, uint8_t* base) {
     Invoke(ctx, base, 0x141580, component, {1});
     robot_ragdoll::activation = {};
     static std::atomic<unsigned> rows{0};
-    if (rows.fetch_add(1, std::memory_order_relaxed) < 16) {
+    if (diag::Enabled && rows.fetch_add(1, std::memory_order_relaxed) < 16) {
         Field(base, component, 0x534, system);
         LOGR("PHYSICS event=robot_corpse entity=%08X handle=%08X component=%08X system=%08X path=%s samples=first16",
              ctx.esi, handle, component, system, system ? "native_ragdoll" : "allocation_failed");
@@ -809,6 +809,22 @@ void MinorityRobotCorpsePhysics(X86Context& ctx, uint8_t* base) {
 bool MinorityRobotPhysicsAllocationFailed(X86Context& ctx, uint8_t* base) {
     return base && robot_ragdoll::activation.base == base &&
            robot_ragdoll::activation.component == ctx.edi && ctx.eax == 0;
+}
+
+void MinorityPersistentCorpseGroupMember(X86Context& ctx, uint8_t* base) {
+    if (!base || !ctx.eax || !pc::PersistentPhysicsEnabled()) return;
+    uint32_t hero=0, handle=0, listed=0, flags=0, body=0, body_flags=0;
+    if (!World(base,hero) || ctx.eax==hero || !Registered(base,ctx.eax,handle) ||
+        !Field(base,ctx.edi,8,listed) || listed!=handle ||
+        !Field(base,ctx.eax,0x144,flags) || !(flags&0x04000000) ||
+        !Field(base,ctx.eax,0x130,body) || !Field(base,body,0x130,body_flags) ||
+        !(body_flags&0x20)) return;
+    // D8DA9 follows the original handle lookup in the group's member recount.
+    // Its missing-member branch removes only the group-list node, not the entity.
+    // Let native code maintain the count and emit OnAllMembersDead normally.
+    static std::atomic<unsigned> rows{0};
+    Trace("corpse_group_removed",ctx.eax,handle,rows);
+    ctx.eax=0;
 }
 
 bool MinorityKeepCorpse(X86Context& ctx, uint8_t* base) {

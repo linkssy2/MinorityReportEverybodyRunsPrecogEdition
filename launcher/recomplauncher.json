@@ -1,0 +1,17 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Minority Report Everybody Runs: Precog Edition",
+  "repo": "linkssy2/MinorityReportEverybodyRunsPrecogEdition",
+  "inputs": [{"id":"game","label":"Your supported original Xbox Minority Report ISO","role":"game","formats":[{"type":"file","extensions":["iso"]}],"check":{"xdvdfs":"default.xbe"}}],
+  "prepare": {"program":["tools/python/python.exe"],"args":["-X","utf8","-B","{install}/tools/recomplauncher.py","prepare","--game={input:game}"],"label":"Importing your Xbox ISO and preparing shaders","done":["{data}/GameData/recomplauncher-ready.json"],"keeps_copy":true},
+  "start": {"program":["tools/python/python.exe"],"args":["-X","utf8","-B","{install}/tools/recomplauncher.py","play"]},
+  "saves": ["{data}/GameData/hdd","{data}/GameData/settings.toml"],
+  "config": [{"id":"main","format":"toml","file":[{"path":"{data}/GameData/settings.toml"}]}],
+  "settings": [
+    {"id":"vsync","label":"VSync","group":"Graphics","choices":[{"label":"On","set":{"vsync":"true"}},{"label":"Off","set":{"vsync":"false"}}]},
+    {"id":"fps","label":"Frame rate target","group":"Graphics","choices":[{"label":"60 FPS","set":{"fps_cap":"60"}},{"label":"120 FPS","set":{"fps_cap":"120"}},{"label":"144 FPS","set":{"fps_cap":"144"}},{"label":"Unlimited","set":{"fps_cap":"0"}}]},
+    {"id":"ao","label":"Ambient occlusion","group":"Graphics","choices":[{"label":"Off","set":{"ambient_occlusion":"false"}},{"label":"On","set":{"ambient_occlusion":"true"}}]}
+  ],
+  "folders": {"game":[{"path":"{data}/GameData"}],"saves":[{"path":"{data}/GameData/hdd"}],"logs":[{"path":"{data}/GameData/logs"}]}
+}

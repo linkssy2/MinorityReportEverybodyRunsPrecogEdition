@@ -32,6 +32,10 @@ static int RunNumber(const fs::path& file, const std::string& prefix) {
 void Init(const std::string& dir, const std::string& prefix, bool append) {
     std::lock_guard<std::mutex> lock(g_mutex);
     std::error_code ec;
+#ifdef XBE_QUIET_RELEASE
+    g_path = (fs::path(dir) / (prefix + ".log")).string();
+    return;
+#endif
     fs::create_directories(dir, ec);
     if (!kVerbose) {
         g_path = (fs::path(dir) / (prefix + ".log")).string();
@@ -52,6 +56,10 @@ void Init(const std::string& dir, const std::string& prefix, bool append) {
 const std::string& Path() { return g_path; }
 
 void Write(Level lv, const char* fmt, ...) {
+#ifdef XBE_QUIET_RELEASE
+    static std::atomic<unsigned> errors{0};
+    if (lv != Level::Error || errors.fetch_add(1, std::memory_order_relaxed) >= 64) return;
+#endif
     if (!kVerbose && lv < Level::Error) return;
     char msg[4096];
     va_list ap;
@@ -62,6 +70,13 @@ void Write(Level lv, const char* fmt, ...) {
     static const char* names[] = {"debug", "info", "warn", "error", "info"};
     auto tid = std::hash<std::thread::id>()(std::this_thread::get_id()) & 0xFFFF;
     std::lock_guard<std::mutex> lock(g_mutex);
+#ifdef XBE_QUIET_RELEASE
+    if (!g_file && !g_path.empty()) {
+        std::error_code ec;
+        fs::create_directories(fs::path(g_path).parent_path(), ec);
+        g_file = std::fopen(g_path.c_str(), "w");
+    }
+#endif
     char line[4300];
     int n = kVerbose ? std::snprintf(line, sizeof(line), "[%9.3f] [%s] [t%04zx] %s\n", t, names[int(lv)], size_t(tid), msg)
                      : std::snprintf(line, sizeof(line), "[%9.3f] %s%s\n", t, lv == Level::Error ? "error: " : "", msg);

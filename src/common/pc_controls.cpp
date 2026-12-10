@@ -18,6 +18,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <mutex>
+#include <optional>
 #include <string>
 
 namespace pc {
@@ -97,6 +98,21 @@ Clock::time_point startup_frame{};
 struct InputPrompt { uint32_t action; float x, y, w, h; uint8_t alpha; uint32_t button; };
 input::Family controller_family = input::Family::Xbox;
 std::vector<InputPrompt> input_prompts;
+struct NativeUiFrame {
+    std::array<Prompt, 5> prompts;
+    std::vector<InputPrompt> inputs;
+    MenuSurface surface;
+    bool rendered, controller, mouse;
+    input::Family family;
+};
+thread_local std::optional<NativeUiFrame> presented_ui;
+NativeUiFrame TakeNativeUi() {
+    NativeUiFrame frame{prompts, std::move(input_prompts), menu, prompts_rendered,
+                        controller_prompts.load(), mouse_prompts, controller_family};
+    input_prompts.clear();
+    prompts_rendered = false;
+    return frame;
+}
 auto last_frame = Clock::now();
 auto fire_pressed_at = last_frame, fire_published_at = last_frame;
 constexpr UINT kUpdateCursor = WM_APP + 71;
@@ -580,7 +596,7 @@ bool Message(void*, uint32_t msg, uintptr_t wp, intptr_t lp, intptr_t* result) {
             return true;
         }
         static const bool trace_grab = [] {
-            const char* value = std::getenv("MR_CAMERA_TRACE");
+            const char* value = diag::Environment("MR_CAMERA_TRACE");
             return value && !std::strcmp(value, "1");
         }();
         if (trace_grab && grab_trace_rows < 128 && key > 0 && key < state.held.size() &&
@@ -713,6 +729,14 @@ void Pad(int port, input::Pad& pad, bool jetpack, bool controller_invert) {
     }
     if (port == 0 && (Active() || (focused && menu != MenuSurface::None)) && GetForegroundWindow() == window && Clock::now() - last_frame <= std::chrono::milliseconds(250))
         state.Merge(pad, bindings, menu == MenuSurface::None, jetpack && menu == MenuSurface::None, controller_invert);
+    // A slow frame must not discard Pause with stale movement/look input.
+    // The published tap survives key-up; focus/menu transitions still Clear it.
+    if (port == 0 && Active() && menu == MenuSurface::None && escape_gameplay &&
+        GetForegroundWindow() == window && state.snapshot[VK_ESCAPE] &&
+        (bindings[4].primary == VK_ESCAPE || bindings[4].alternate == VK_ESCAPE)) {
+        pad.connected = true;
+        pad.buttons |= 0x10;
+    }
     if (shoulder_gameplay) pad.buttons &= ~uint16_t(0x80);
 }
 void SetMenu(MenuSurface next, uint32_t owner, uint32_t descriptor, uint32_t modal) {
@@ -1108,8 +1132,14 @@ bool ActivationHeld() {
 }
 } // namespace
 
+std::function<void()> CaptureUi() {
+    std::lock_guard lock(mutex);
+    return [frame=TakeNativeUi()] { presented_ui=frame; };
+}
 void Ui(double fps) {
     std::lock_guard lock(mutex);
+    const auto native = presented_ui ? std::move(*presented_ui) : TakeNativeUi();
+    presented_ui.reset();
     auto& io = ImGui::GetIO();
     if (WheelVisible()) {
         const ImVec2 center(io.DisplaySize.x*.5f,io.DisplaySize.y*.5f);
@@ -1224,7 +1254,7 @@ void Ui(double fps) {
     else io.ConfigFlags &= ~(ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad);
     const float canvas_width = io.DisplaySize.x*menu_fit.x, canvas_height = io.DisplaySize.y*menu_fit.y;
     const float scale = std::max(0.5f, std::min(canvas_width / 1280.f, canvas_height / 720.f));
-    if(menu_font && focused && !overlay && ((menu==MenuSurface::Main && prompts_rendered) || menu==MenuSurface::Title)){
+    if(menu_font && focused && !overlay && ((native.surface==MenuSurface::Main && native.rendered) || native.surface==MenuSurface::Title)){
         const float width=std::min(io.DisplaySize.x*.25f,io.DisplaySize.y*.04f*menu_skin::edition::width/menu_skin::edition::height);
         const float height=width*menu_skin::edition::height/menu_skin::edition::width;
         const float x=(io.DisplaySize.x-width)*.5f, y=io.DisplaySize.y*.202f;
@@ -1240,10 +1270,10 @@ void Ui(double fps) {
     if (menu_font && focused && !overlay) {
         auto* draw = ImGui::GetForegroundDrawList();
         const int first=draw->VtxBuffer.Size;
-        for (const auto& hint : input_prompts) {
-            if(controller_prompts.load()) {
-                if(controller_family!=input::Family::Xbox && hint.button<4)
-                    menu_skin::ControllerSymbol(draw,menu_font,controller_family,hint.button,{hint.x*io.DisplaySize.x,hint.y*io.DisplaySize.y},{(hint.x+hint.w)*io.DisplaySize.x,(hint.y+hint.h)*io.DisplaySize.y},hint.alpha);
+        for (const auto& hint : native.inputs) {
+            if(native.controller) {
+                if(native.family!=input::Family::Xbox && hint.button<4)
+                    menu_skin::ControllerSymbol(draw,menu_font,native.family,hint.button,{hint.x*io.DisplaySize.x,hint.y*io.DisplaySize.y},{(hint.x+hint.w)*io.DisplaySize.x,(hint.y+hint.h)*io.DisplaySize.y},hint.alpha);
                 continue;
             }
             const auto binding = bindings[hint.action];
@@ -1254,29 +1284,27 @@ void Ui(double fps) {
         }
         transform_menu(first);
     }
-    input_prompts.clear(); // Submitted native geometry belongs to this presentation only.
     if (PointerVisible() && io.MousePos.x >= 0 && io.MousePos.y >= 0 &&
         io.MousePos.x < io.DisplaySize.x && io.MousePos.y < io.DisplaySize.y)
         menu_skin::DrawCursor(ImGui::GetForegroundDrawList(), io.MousePos, scale, ImGui::IsMouseDown(0));
     {
-        if (menu_font && focused && !overlay && prompts_rendered) {
+        if (menu_font && focused && !overlay && native.rendered) {
             auto* draw = ImGui::GetForegroundDrawList();
             const int first = draw->VtxBuffer.Size;
-            for (const auto& hint : prompts) {
+            for (const auto& hint : native.prompts) {
                 if (!hint.code) continue;
                 const int action = hint.code == 3 ? 8 : hint.code == 2 ? 9 : 10;
                 const auto binding = bindings[action];
-                const auto label = mouse_prompts && hint.code != 1 ? std::string(hint.code == 3 ? "LMB" : "RMB") : PromptKeyName(binding.primary ? binding.primary : binding.alternate);
+                const auto label = native.mouse && hint.code != 1 ? std::string(hint.code == 3 ? "LMB" : "RMB") : PromptKeyName(binding.primary ? binding.primary : binding.alternate);
                 const float width = hint.w * io.DisplaySize.x, height = hint.h * io.DisplaySize.y;
-                if(controller_prompts.load())menu_skin::ControllerSymbol(draw,menu_font,controller_family,3-hint.code,{hint.x*io.DisplaySize.x,hint.y*io.DisplaySize.y},{(hint.x+hint.w)*io.DisplaySize.x,(hint.y+hint.h)*io.DisplaySize.y});
+                if(native.controller)menu_skin::ControllerSymbol(draw,menu_font,native.family,3-hint.code,{hint.x*io.DisplaySize.x,hint.y*io.DisplaySize.y},{(hint.x+hint.w)*io.DisplaySize.x,(hint.y+hint.h)*io.DisplaySize.y});
                 else menu_skin::InputSymbol(draw,menu_font,label.c_str(),{hint.x*io.DisplaySize.x,hint.y*io.DisplaySize.y},
                     {(hint.x+hint.w)*io.DisplaySize.x,(hint.y+hint.h)*io.DisplaySize.y});
             }
             transform_menu(first);
         }
         // The native UI can render the same menu again without rebuilding its footer.
-        // Keep its layout, but require a matching native render for every presentation.
-        prompts_rendered = false;
+        // Each queued presentation owns its render marker; never consume the next frame's state here.
     }
     if (!overlay) return;
 

@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "core/diag.h"
+#include "app/app.h"
 #include "core/log.h"
 #include "gpu/backend.h"
 #include "kernel/kernel.h"
@@ -58,6 +59,7 @@ struct Batch {
     std::vector<uint8_t> bytes;
     std::vector<std::shared_ptr<VertexShader>> vs;
     std::vector<std::shared_ptr<PixelShader>> ps;
+    std::function<void()> present_ui;
 };
 
 // the plain data in State, around its shader pointers and the resource headers (sent as copies); of the transforms only
@@ -194,6 +196,7 @@ public:
         Cmd c{Op::Present};
         c.s1 = front;
         c.s1.header = Header(front.header);
+        if (app::kGame.capture_ui) cur_->present_ui = app::kGame.capture_ui();
         cur_->cmds.push_back(c);
         Use(front.header);
         uint64_t id = Submit();
@@ -430,6 +433,7 @@ private:
             b->bytes.clear();
             b->vs.clear();
             b->ps.clear();
+            b->present_ui = {};
             {
                 std::lock_guard lock(m_);
                 free_.push_back(b);
@@ -467,7 +471,9 @@ private:
             }
             case Op::Clear: inner_->Clear(state_, c.a, c.size ? data : nullptr, c.b, c.c, c.f, c.d); break;
             case Op::Copy: inner_->Copy(c.s1, c.s2, c.a, c.b, c.c); break;
-            case Op::Present: inner_->Present(c.s1); break;
+            case Op::Present:
+                if (b.present_ui) b.present_ui();
+                inner_->Present(c.s1); break;
             case Op::Sync: inner_->Sync(c.a, 0); break;
             case Op::RecordLate: inner_->RecordLate(c.a); break;
             case Op::Flush: inner_->Flush(); break;

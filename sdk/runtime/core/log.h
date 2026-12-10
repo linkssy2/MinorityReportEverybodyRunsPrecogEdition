@@ -3,6 +3,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <string>
+#include "core/diagnostic_env.h"
 
 namespace logx {
 
@@ -23,6 +24,14 @@ inline constexpr bool kVerbose = true;
 
 }  // namespace logx
 
+#ifdef XBE_QUIET_RELEASE
+#define LOGD(...) ((void)0)
+#define LOGI(...) ((void)0)
+#define LOGW(...) ((void)0)
+#define LOGR(...) ((void)0)
+#define LOG_FIRST(...) ((void)0)
+#define LOGE(...) ::logx::Write(::logx::Level::Error, __VA_ARGS__)
+#else
 #define LOGD(...) ::logx::Write(::logx::Level::Debug, __VA_ARGS__)
 #define LOGI(...) ::logx::Write(::logx::Level::Info, __VA_ARGS__)
 #define LOGW(...) ::logx::Write(::logx::Level::Warn, __VA_ARGS__)
@@ -35,3 +44,4 @@ inline constexpr bool kVerbose = true;
         static std::atomic<int> _c{0};                     \
         if (_c.fetch_add(1, std::memory_order_relaxed) < (n)) LOGI(__VA_ARGS__); \
     } while (0)
+#endif

@@ -566,7 +566,7 @@ int main() {
     CHECK(std::abs(orbit.shoulder)<.0001f);
     NativeLook();
     const char* trace=std::getenv("MR_CAMERA_TRACE");
-    CHECK(trace&&std::strcmp(trace,"1")==0 ? log_rows>=6 && log_rows<=324 : log_rows==0);
+    CHECK(diag::Enabled&&trace&&std::strcmp(trace,"1")==0 ? log_rows>=6 && log_rows<=324 : log_rows==0);
     std::puts("PASS: camera-owned shoulder yaw/pitch, smooth mirrored shoulder swap at30/60 and variable dt, reversal/lifecycle continuity, raw mouse once per publication, controller dt parity, combat continuity, native corrected position/orientation on both sides, source/owner/transition gates, scoped restoration and thread isolation");
 }
 

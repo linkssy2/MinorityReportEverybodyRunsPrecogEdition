@@ -15,6 +15,14 @@
 
 namespace diag {
 
+#ifdef XBE_QUIET_RELEASE
+class FrameCsv {
+public:
+    uint64_t Now() const { return 0; }
+    void Record(uint32_t, uint32_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t) {}
+};
+#else
+
 // Diagnostic title-thread Swap cadence; these timestamps do not measure displayed-frame or simulation cadence.
 class FrameCsv {
 public:
@@ -87,4 +95,5 @@ private:
     uint64_t previous_ = 0;
 };
 
+#endif
 }  // namespace diag

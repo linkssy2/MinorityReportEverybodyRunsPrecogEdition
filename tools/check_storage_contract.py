@@ -12,6 +12,12 @@ assert hooks[0x1bfdf4] == 'MinorityStorageSlotsReady'
 assert next(h for h in cfg['hook'] if h['at'] == 0x1bfdf4)['on_true'] == 0x1bfde8
 assert next(h for h in cfg['hook'] if h['at'] == 0x1c010c)['on_true'] == 0x1bfdc0
 for begin, end, digest in [
+    # Empty-load predicate, native one-choice notice, Back and inert dialog result.
+    (0x1c6b80, 0x1c6bab, '8ed89095d5494ca39052864363105b5454bf172ffb3c8bd7e639653ab2bcabac'),
+    (0x1c7ea0, 0x1c7f58, '89825a105bbe6ce5496fbb5c3c60c4a326671d202cb48fd608171ed52dfe39d1'),
+    (0x1b1380, 0x1b147b, '4f92321b585a69d3d410ff178fc535b35c478584fa783e2c0fa39c418753932b'),
+    (0x1be246, 0x1be291, 'c5366e97f51698f954837ff5c75754169dbb3c5ae5c89c8b13e197c72e500c59'),
+    (0x1bff6e, 0x1bffb6, '65962fc1cf6ca5ad91ba6405112bc22a1adaf054c78d05bcd693db0d6c5b7573'),
     # Phase 0 cached enumeration returns Pending with phase=2; phase 2 always
     # completes the operation or advances to the native error-dialog phase.
     (0x1c91b0, 0x1c9414, '0b374c9c1ea2b84f775ba9fba83dca9a800a2740061df97187f7d62ee65ccd9b'),

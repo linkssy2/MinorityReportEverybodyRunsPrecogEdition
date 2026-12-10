@@ -61,10 +61,18 @@ binary hashes and download changed program files only. Successful updates clear
 verified old program copies and staging. Failed updates retain recovery evidence;
 modified or unexpected files are preserved.
 Close all game copies before updating, including Steam-launched copies.
-No release is published yet. Linux/Proton live acceptance remains unverified.
+This candidate is not published. Linux/Proton live acceptance remains unverified.
+For the 0.1.1 to 0.1.2 transition, close the game and merge this whole package
+over the existing folder. Keep assets, .proton, GameData/hdd, settings.toml,
+textures and cache. The old updater cannot install the new pipeline/integration
+files. Run setup again when prompted; the retained ISO is reused.
+RecompLauncher users run Easy Setup again after its package update; managed
+data remains in RECOMPLAUNCHER_DATA. Standalone and managed saves are separate.
+The optional diagnostic checkbox writes a bounded local launch report into
+GameData/logs, never uploads it, and resets to off when setup closes.
 
 Move the whole folder to preserve portability. Saves: GameData/hdd.
 Settings: GameData/settings.toml. Clean packages contain no original game assets,
 saves, personal settings, HD replacements or caches. Each installation creates
-its own saves and settings. Nothing is published yet.
+its own saves and settings. This candidate has not been published.
 

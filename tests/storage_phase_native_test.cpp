@@ -21,5 +21,13 @@ int main(){
     W(storage+0x4150,7u); W(storage+0x4154,2u); W(storage+0x411d,uint8_t(1));
     c.ecx=storage;c.esp=stack;sub_001C91B0(c,guest.data());
     CHECK(c.eax==13&&R(storage+0x4150)==UINT32_MAX&&c.esp==stack+12);
+    // Execute the unchanged original eight-slot predicate, not a mock of it.
+    W(stack+4,0u); c.ecx=storage; c.esp=stack;
+    sub_001C6B80(c,guest.data()); CHECK((c.eax&255)==0 && c.esp==stack+8);
+    for(uint32_t i=0;i<8;++i) {
+        W(storage+0x20+i*0x81c,uint8_t(1)); c.ecx=storage; c.esp=stack;
+        sub_001C6B80(c,guest.data()); CHECK((c.eax&255)==1 && c.esp==stack+8);
+        W(storage+0x20+i*0x81c,uint8_t(0));
+    }
     std::puts("PASS: original cached phase returns Pending, immediate next phase completes without I/O or dialog");
 }

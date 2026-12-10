@@ -1,4 +1,4 @@
-param([string]$BuildDirectory = 'out/build/windows', [switch]$LauncherOnly)
+param([string]$BuildDirectory = 'out/build/windows', [switch]$LauncherOnly, [switch]$Diagnostics)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 if ($LauncherOnly) { & "$PSScriptRoot/build-launcher.ps1" -BuildDirectory $BuildDirectory; return }
@@ -31,7 +31,8 @@ $env:GIT_CONFIG_KEY_0='http.sslBackend'
 $env:GIT_CONFIG_VALUE_0='openssl'
 & $posePython tools/prepare_hd_menus.py "$clang/clang++.exe" "$BuildDirectory/textures/replacement/menus"
 if ($LASTEXITCODE) { throw 'Private HD menu preparation failed.' }
-cmake -S . -B $BuildDirectory -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_FLAGS=-march=x86-64-v2 -DCMAKE_CXX_FLAGS=-march=x86-64-v2 "-DCMAKE_C_COMPILER=$clang/clang.exe" "-DCMAKE_CXX_COMPILER=$clang/clang++.exe" "-DFETCHCONTENT_BASE_DIR=$PWD/out/build/release/_deps"
+$quiet = if ($Diagnostics) { 'OFF' } else { 'ON' }
+cmake -S . -B $BuildDirectory -G Ninja "-DXBE_QUIET_RELEASE=$quiet" -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_FLAGS=-march=x86-64-v2 -DCMAKE_CXX_FLAGS=-march=x86-64-v2 "-DCMAKE_C_COMPILER=$clang/clang.exe" "-DCMAKE_CXX_COMPILER=$clang/clang++.exe" "-DFETCHCONTENT_BASE_DIR=$PWD/out/build/release/_deps"
 if ($LASTEXITCODE) { throw 'Configure failed.' }
 cmake --build $BuildDirectory -j 8
 if ($LASTEXITCODE) { throw 'Build failed.' }

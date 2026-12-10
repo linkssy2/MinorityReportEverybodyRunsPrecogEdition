@@ -67,7 +67,7 @@ void MinorityGameplayFov(X86Context& ctx, uint8_t* base) {
     if (!std::isfinite(adjusted)) return;
     std::memcpy(base + game + 0x30, &adjusted, sizeof(adjusted));
     static const bool trace = [] {
-        const char* value = std::getenv("MR_FOV_TRACE");
+        const char* value = diag::Environment("MR_FOV_TRACE");
         return value && std::strcmp(value, "1") == 0;
     }();
     static std::atomic<unsigned> rows{0};

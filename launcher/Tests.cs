@@ -38,6 +38,13 @@ static class LauncherTests {
                 var fresh=new Launcher(root);Check(((Button)fresh.Window.FindName("Play")).Content.ToString()=="INSTALL GAME","Fresh real build says Install Game");fresh.Window.Close();
                 GameInstallation.Install(root,Console.WriteLine,System.Threading.CancellationToken.None);
                 Check(GameInstallation.Ready(root),"Successful setup enables Play");
+                Check(GameInstallation.Ready(root.ToLowerInvariant()),"Windows path casing does not invalidate installation");
+                using(var native=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(root,"Precog Shader Prep.exe"),"--check-install"){WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true})) {
+                    native.WaitForExit();Check(native.ExitCode==0,"Native compiler identity agrees with launcher installation receipt");
+                }
+                string compiler=Path.Combine(root,"d3dcompiler_47.dll");DateTime compilerTime=File.GetLastWriteTimeUtc(compiler);
+                File.SetLastWriteTimeUtc(compiler,compilerTime.AddSeconds(4));Check(!GameInstallation.Ready(root),"Changed bundled compiler invalidates readiness");File.SetLastWriteTimeUtc(compiler,compilerTime);
+                Check(GameInstallation.Ready(root),"Restoring bundled compiler restores readiness");
                 var ready=new Launcher(root);Check(((Button)ready.Window.FindName("Play")).Content.ToString()=="PLAY GAME","Completed real build says Play Game");ready.Window.Close();
                 string receipt=Path.Combine(root,"cache","launcher-install-v1.txt");
                 File.WriteAllText(receipt,"invalid");Check(!GameInstallation.Ready(root),"Invalid receipt cannot enable Play");
@@ -76,6 +83,11 @@ static class LauncherTests {
             File.WriteAllText(Path.Combine(fixture, "MinorityReport.exe"), "fixture");
             Check(Launcher.MissingBuild(fixture).Contains("MinorityReport.dll"), "Missing DLL gate");
             File.WriteAllText(Path.Combine(fixture, "MinorityReport.dll"), "fixture");
+            using(var sample=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec"),"/d /c exit 7"){UseShellExecute=false,CreateNoWindow=true})) {
+                LaunchDiagnostics.Monitor(sample,fixture).GetAwaiter().GetResult();
+                string report=File.ReadAllText(Directory.GetFiles(Path.Combine(fixture,"logs"),"support-*.txt")[0]);
+                Check(report.Contains("SHA256") && report.Contains("Exit 7"),"Opt-in report records exact build and process exit");
+            }
             Check(Launcher.MissingBuild(fixture) == null, "Installed pair gate");
             var start = Launcher.GameStart(fixture);
             Check(start.FileName == Path.Combine(fixture, "MinorityReport.exe"), "Exact executable with spaces");
@@ -84,6 +96,10 @@ static class LauncherTests {
             Check(Launcher.GameDirectory(fixture)==Path.Combine(fixture,"GameData"),"Portable relative GameData path");
             File.Delete(Path.Combine(fixture, "MinorityReport.exe"));
             var launcher = new Launcher(fixture); var window = launcher.Window;
+            Check(((CheckBox)window.FindName("Diagnostics")).IsChecked!=true,"Diagnostics opt-in defaults off");
+            string previousManaged=Environment.GetEnvironmentVariable("RECOMPLAUNCHER");
+            try { Environment.SetEnvironmentVariable("RECOMPLAUNCHER","1");Check(ReleaseUpdate.Check(fixture)==null,"Managed updates do not query standalone releases"); }
+            finally { Environment.SetEnvironmentVariable("RECOMPLAUNCHER",previousManaged); }
             Check(!((Button)window.FindName("Play")).IsEnabled, "Missing build disables Play");
             Check(((Button)window.FindName("Play")).Content.ToString()=="INSTALL GAME" || Launcher.GameRunning(),"Fresh installation label");
             Check(window.FindName("SetupProgress")!=null && window.FindName("CancelSetup")!=null,"Installation progress and cancellation inside launcher");

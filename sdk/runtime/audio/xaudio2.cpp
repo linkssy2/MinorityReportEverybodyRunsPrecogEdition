@@ -77,7 +77,7 @@ void StartOutput(std::function<void(float*, uint32_t)> render) {
         constexpr uint32_t kSlots = kMaxQueued + 1;
         std::vector<float> bufs(kSlots * kFrames * 8);
         uint32_t depth = kMinQueued;
-        const char* trace_env = std::getenv("MR_TIMING_TRACE");
+        const char* trace_env = diag::Environment("MR_TIMING_TRACE");
         const bool timing_trace = trace_env && std::strcmp(trace_env, "1") == 0;
         uint64_t submitted = 0, underruns = 0, last_report = 0;
         bool was_empty = false;

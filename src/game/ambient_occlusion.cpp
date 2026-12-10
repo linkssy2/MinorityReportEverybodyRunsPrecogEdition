@@ -2,9 +2,11 @@
 #include "common/pc_controls.h"
 #include "cpu/x86_context.h"
 #include "kernel/memory.h"
+#include "core/log.h"
 #include "xdk/d3d8.h"
 #include <array>
 #include <cstring>
+#include <cstdlib>
 
 namespace {
 template<class T> bool Read(uint8_t* base,uint32_t address,T& value){
@@ -33,6 +35,21 @@ void MinorityAmbientOcclusionWorldPass(X86Context&,uint8_t* base){
        !Read(base,0x2d98ac,render)||!Field(base,render,0x250,orthographic)||orthographic||
        !Field(base,render,0x40,projection))return;
     // 1E7500 writes the actual scene projection here, including the PC FOV/aim adjustment.
+    static const bool trace = diag::Environment("MR_AO_TRACE") != nullptr;
+    static unsigned reports = 0;
+    if (trace && reports++ < 80) {
+        uint32_t opaque=0, blended=0, child=0, sibling=0;
+        Field(base,render,0x1f4,opaque); Field(base,render,0x1f8,blended);
+        Field(base,render,0x108,child); Field(base,render,0x104,sibling);
+        LOGR("AO scene render=%08X opaque=%08X blended=%08X child=%08X sibling=%08X projection=%.3f,%.3f",
+            render,opaque,blended,child,sibling,projection[0],projection[5]);
+    }
+    // The native render tree also visits empty containers and blended-only
+    // effect layers. Reapplying AO there shadows the same world repeatedly and
+    // darkens already-drawn transparency. Each nonempty opaque queue owns its
+    // own projection/viewport; do not use a global once-per-frame latch.
+    uint32_t opaque = 0;
+    if (!Field(base,render,0x1f4,opaque) || !opaque) return;
     d3d::ApplyAmbientOcclusion(projection);
 }
 

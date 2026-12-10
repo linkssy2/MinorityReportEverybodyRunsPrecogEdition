@@ -14,7 +14,7 @@ unsigned path_lines = 0;
 std::mutex path_mutex;
 bool PathTracing() {
     static const bool value = [] {
-        const char* v = std::getenv("MR_PROGRESSION_TRACE");
+        const char* v = diag::Environment("MR_PROGRESSION_TRACE");
         return v && std::strcmp(v, "1") == 0;
     }();
     return value;

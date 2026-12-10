@@ -89,7 +89,7 @@ bool GoalTarget(uint8_t* base,uint32_t goal,uint32_t hero,uint32_t& handle,uint3
         Field(base,goal,0x10,handle)&&Target(base,hero,handle,entity);
 }
 void Trace(uint32_t hero,MinorityLockMode mode,uint32_t target) {
-    static const bool enabled=[] {const char* s=std::getenv("MR_CAMERA_TRACE");return s&&!std::strcmp(s,"1");}();
+    static const bool enabled=[] {const char* s=diag::Environment("MR_CAMERA_TRACE");return s&&!std::strcmp(s,"1");}();
     static unsigned rows=0;if(!enabled)return;const unsigned n=rows++;
     if(n<3||(n<7200&&n%120==0))LOGR("CAMERA event=manual_firearm hero=%08X mode=%u target=%08X",hero,unsigned(mode),target);
 }

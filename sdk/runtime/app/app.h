@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <utility>
@@ -118,6 +119,8 @@ struct GameInfo {
     void (*frame)() = nullptr;    // original swap boundary, before the next simulation update
     // Static UI rendered into retained buffers must have its replacement on the first draw.
     bool (*synchronous_texture)(uint64_t key) = nullptr;
+    // Capture title-owned overlays at submission; apply on the renderer before this Present.
+    std::function<void()> (*capture_ui)() = nullptr;
 };
 extern const GameInfo kGame;
 

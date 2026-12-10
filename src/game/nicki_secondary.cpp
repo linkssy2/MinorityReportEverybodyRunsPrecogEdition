@@ -192,7 +192,7 @@ void Apply(uint8_t* b,uint32_t world,float dt){
     for(unsigned i=0;i<changed.size();++i)std::memcpy(b+r.nodes[changed[i]]+0x14,state.written[i].data(),64);
     Dirty(r);state.applied=true;
     static thread_local unsigned trace=0,frames=0;
-    if(std::getenv("MR_NICKI_TRACE")&&trace<64&&++frames%30==0){++trace;LOGR("event=nicki_pose hero=%08X head=%.3f hair=%.5f chest=%.5f hips=%.5f dt=%.5f",r.hero,state.head_weight,std::sqrt(Dot(state.springs[0].angle,state.springs[0].angle)),std::sqrt(Dot(state.springs[4].angle,state.springs[4].angle)),std::sqrt(Dot(state.springs[6].angle,state.springs[6].angle)),dt);}
+    if(diag::Environment("MR_NICKI_TRACE")&&trace<64&&++frames%30==0){++trace;LOGR("event=nicki_pose hero=%08X head=%.3f hair=%.5f chest=%.5f hips=%.5f dt=%.5f",r.hero,state.head_weight,std::sqrt(Dot(state.springs[0].angle,state.springs[0].angle)),std::sqrt(Dot(state.springs[4].angle,state.springs[4].angle)),std::sqrt(Dot(state.springs[6].angle,state.springs[6].angle)),dt);}
 }
 }
 

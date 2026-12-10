@@ -12,7 +12,7 @@ using Clock = std::chrono::steady_clock;
 
 bool Enabled() {
     static const bool enabled = [] {
-        const char* value = std::getenv("MR_TIMING_TRACE");
+        const char* value = diag::Environment("MR_TIMING_TRACE");
         return value && std::strcmp(value, "1") == 0;
     }();
     return enabled;

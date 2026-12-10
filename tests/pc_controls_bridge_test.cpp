@@ -297,6 +297,13 @@ int main() {
     pc::PublishFrame();
     pc::last_frame -= std::chrono::milliseconds(251);
     pad = {}; pad.buttons = 32; pc::Pad(0, pad); assert(pad.ly == 0 && pad.buttons == 32);
+    pc::Message(test_window, WM_KEYDOWN, VK_ESCAPE, 0, &result);
+    pc::Message(test_window, WM_KEYUP, VK_ESCAPE, 0, &result);
+    pc::PublishFrame();pc::last_frame -= std::chrono::milliseconds(500);
+    pad = {};pc::Pad(0,pad);assert(pad.buttons==0x10&&pad.ly==0);
+    port2 = {};pc::Pad(1,port2);assert(port2.buttons==0);
+    foreground=nullptr;pad={};pc::Pad(0,pad);assert(pad.buttons==0);
+    foreground=test_window;pc::PublishFrame();pad={};pc::Pad(0,pad);assert(!(pad.buttons&0x10));
     pc::raw_mouse = true;
     raw.header.dwType = RIM_TYPEMOUSE;
     raw.data.mouse.lLastX = 3; raw.data.mouse.lLastY = -4;
@@ -883,6 +890,18 @@ int main() {
     assert(pc::ReplaceMenuPrompt(owner + 4, descriptor, 0, 0, 2, 3, 0.2f, 0.85f, 0.05f, 0.07f));
     pc::RenderMenuPrompts(owner); assert(!pc::prompts_rendered);
     pc::RenderMenuPrompts(owner + 4); assert(pc::prompts_rendered);
+    auto first_present=pc::CaptureUi();
+    assert(!pc::prompts_rendered); // Producer marker consumed at submission, not by the worker.
+    pc::ClearMenuPrompts(); // Next simulation update starts while the previous frame is queued.
+    assert(pc::ReplaceMenuPrompt(owner, descriptor, 0, 0, 2, 2, 0.6f, 0.85f, 0.05f, 0.07f));
+    pc::RenderMenuPrompts(owner);
+    auto second_present=pc::CaptureUi();
+    auto absent_present=pc::CaptureUi(); // No native rendering cannot inherit the prior marker.
+    pc::ClearMenuPrompts();
+    first_present();assert(pc::presented_ui->rendered && pc::presented_ui->prompts[0].code==3);
+    second_present();assert(pc::presented_ui->rendered && pc::presented_ui->prompts[0].code==2);
+    absent_present();assert(!pc::presented_ui->rendered);
+    pc::presented_ui.reset();
     assert(!pc::ReplaceMenuPrompt(owner, descriptor, 0, 0, 6, 3, 0.2f, 0.85f, 0.05f, 0.07f));
     assert(!pc::ReplaceMenuPrompt(owner, descriptor, 0, 0, 2, 3, 0.2f, 0.85f, -0.05f, 0.07f));
     pc::controller_prompts.store(true);

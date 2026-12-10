@@ -124,6 +124,8 @@ PREAMBLE = r'''
 #include <unordered_set>
 #include <vector>
 #include "gpu/state.h"
+#include "app/app.h"
+const app::GameInfo app::kGame{};
 using namespace gpu;
 #define CHECK(x) do{if(!(x)){std::fprintf(stderr,"line%d: %s\n",__LINE__,#x);std::exit(90);}}while(0)
 #define LOG_FIRST(...) ((void)0)

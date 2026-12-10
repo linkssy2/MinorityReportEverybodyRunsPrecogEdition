@@ -238,7 +238,7 @@ bool MovementTime(uint8_t* base, uint32_t stack, uint32_t offset) {
     return MoveField(base, stack, offset, dt) && std::isfinite(dt) && dt > 0 && dt <= .1f;
 }
 bool MovementTracing() {
-    static const bool trace = [] { const char* v = std::getenv("MR_CAMERA_TRACE"); return v && std::strcmp(v, "1") == 0; }();
+    static const bool trace = [] { const char* v = diag::Environment("MR_CAMERA_TRACE"); return v && std::strcmp(v, "1") == 0; }();
     return trace;
 }
 void MovementTrace(unsigned kind, bool applied, uint32_t hero, uint32_t state,

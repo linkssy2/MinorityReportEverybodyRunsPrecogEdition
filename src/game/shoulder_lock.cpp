@@ -93,7 +93,7 @@ bool OwnerFields(uint8_t* base,uint32_t hero,uint32_t controller,Owner& current,
     current={base,world,hero,controller,handle};return true;
 }
 bool TraceEnabled() {
-    static const bool enabled=[] { const char* s=std::getenv("MR_CAMERA_TRACE");return s&&!std::strcmp(s,"1"); }();
+    static const bool enabled=[] { const char* s=diag::Environment("MR_CAMERA_TRACE");return s&&!std::strcmp(s,"1"); }();
     return enabled;
 }
 void LockTrace(const char* reason) {

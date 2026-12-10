@@ -48,9 +48,11 @@ namespace PrecogEdition {
             return path;
         }
         public static bool Owned(string name) {
+            if(name=="recomplauncher.json" || name=="tools/recomplauncher.py" || name!=null && (name.StartsWith("tools/python/",StringComparison.Ordinal) || name.StartsWith("tools/setup/",StringComparison.Ordinal)))return true;
             if(new[]{"Play Precog Edition.exe","Precog Edition Launcher.exe","Play Precog Edition.sh","README-LINUX.txt",ManifestName}.Contains(name))return true;
             if(new[]{"GameData/MinorityReport.exe","GameData/MinorityReport.dll","GameData/d3dcompiler_47.dll","GameData/Precog Update.exe","GameData/Precog Shader Prep.exe","GameData/README.txt"}.Contains(name))return true;
             if(name!=null && name.StartsWith("GameData/shader-sources/",StringComparison.Ordinal))return true;
+            if(Regex.IsMatch(name??"",@"^GameData/pipeline-recipes/[0-9a-f]{16}\.pso$"))return true;
             if(Regex.IsMatch(name??"",@"^GameData/(msvcp140[^/]*|vcruntime140[^/]*|concrt140)\.dll$"))return true;
             return name!=null && (name.StartsWith("GameData/compiler/",StringComparison.Ordinal) && !name.StartsWith("GameData/compiler/work/",StringComparison.Ordinal) || name.StartsWith("GameData/licenses/",StringComparison.Ordinal) || name.StartsWith("GameData/linux/",StringComparison.Ordinal));
         }
@@ -80,6 +82,7 @@ namespace PrecogEdition {
             }
         }
         public static UpdateOffer Check(string root) {
+            if(Environment.GetEnvironmentVariable("RECOMPLAUNCHER")=="1")return null;
             var current=ReadManifest(Path.Combine(root,ManifestName));
             object[] releases;
             try {releases=Json.DeserializeObject(Encoding.UTF8.GetString(Download("https://api.github.com/repos/"+Repository+"/releases?per_page=30",4*1024*1024))) as object[];}
@@ -106,6 +109,7 @@ namespace PrecogEdition {
             if(offer==null || offer.from_version!=current || VersionOf(offer.version)<=VersionOf(current) || !Regex.IsMatch(offer.archive??"",@"^Precog-Update-[0-9.]+-to-[0-9.]+\.zip$") || !Digest(offer.sha256) || !Digest(offer.manifest_sha256) || offer.bytes<=0 || offer.bytes>2L*1024*1024*1024)throw new InvalidDataException("Incompatible update offer.");
         }
         public static string DownloadAndStage(string root,UpdateOffer offer,Action<string> progress,CancellationToken cancel) {
+            if(Environment.GetEnvironmentVariable("RECOMPLAUNCHER")=="1")throw new IOException("RecompLauncher manages updates for this installation.");
             ValidateOffer(offer,ReadManifest(Path.Combine(root,ManifestName)).version);
             string stage=Safe(root,StageName);
             if(Directory.Exists(stage))throw new IOException("An earlier update is staged. Restart the launcher to recover it.");

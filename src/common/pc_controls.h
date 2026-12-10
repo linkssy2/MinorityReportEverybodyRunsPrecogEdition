@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include "core/input.h"
 #include <algorithm>
 #include <array>
@@ -8,6 +9,7 @@
 #include <string_view>
 
 namespace pc {
+std::function<void()> CaptureUi();
 bool PrepareUi();
 
 enum class MenuSurface { None, Main, Pause, MainOptions, PauseOptions, MainSubmenu, PauseSubmenu, Results, Title };

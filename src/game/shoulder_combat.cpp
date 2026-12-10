@@ -87,7 +87,7 @@ bool TargetInReach(uint8_t* base, uint32_t hero, uint32_t handle) {
     return distance > .0001 && x*x + y*y + z*z <= 16.0;
 }
 bool Trace(uint8_t* base, unsigned kind = 0) {
-    static const bool enabled = [] { const char* value = std::getenv("MR_CAMERA_TRACE"); return value && !std::strcmp(value, "1"); }();
+    static const bool enabled = [] { const char* value = diag::Environment("MR_CAMERA_TRACE"); return value && !std::strcmp(value, "1"); }();
     static thread_local std::array<unsigned, 4> rows{};
     static thread_local std::array<uint32_t, 4> last{};
     uint32_t now = 0;

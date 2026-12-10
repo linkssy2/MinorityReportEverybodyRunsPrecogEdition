@@ -12,6 +12,8 @@ def digest(path):
     return h.hexdigest()
 
 def owned(name):
+    if name=='recomplauncher.json' or name=='tools/recomplauncher.py' or name.startswith(('tools/python/','tools/setup/')):return True
+    if re.fullmatch(r'GameData/pipeline-recipes/[0-9a-f]{16}\.pso',name):return True
     return name in {'Play Precog Edition.exe','Precog Edition Launcher.exe','Play Precog Edition.sh','README-LINUX.txt',MANIFEST,'GameData/MinorityReport.exe','GameData/MinorityReport.dll','GameData/d3dcompiler_47.dll','GameData/Precog Update.exe','GameData/Precog Shader Prep.exe','GameData/README.txt'} or bool(re.fullmatch(r'GameData/(msvcp140[^/]*|vcruntime140[^/]*|concrt140)\.dll',name)) or any(name.startswith(p) for p in ['GameData/licenses/','GameData/linux/','GameData/shader-sources/']) or (name.startswith('GameData/compiler/') and not name.startswith('GameData/compiler/work/'))
 
 def safe(root,name):
@@ -55,6 +57,7 @@ def fetch(url,limit):
         return data
 
 def check(root):
+    if __import__('os').environ.get('RECOMPLAUNCHER')=='1':return None
     current=manifest(root/MANIFEST);best=None
     try:releases=json.loads(fetch('https://api.github.com/repos/'+REPOSITORY+'/releases?per_page=30',4*1024*1024))
     except urllib.error.HTTPError as error:
@@ -178,6 +181,8 @@ def apply(root,archive,offer,guard=lambda:None):
     except BaseException:recover(root);raise
 
 def run(root):
+    if __import__('os').environ.get('RECOMPLAUNCHER')=='1':
+        print('RecompLauncher manages updates for this installation.');return 0
     finish(root);offer=check(root)
     if offer is None:print('No compatible verified update is published.');return 0
     print('Verified release '+offer['version']+'; '+str(offer['bytes'])+' download bytes. Assets and saves stay in place.')

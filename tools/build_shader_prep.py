@@ -25,7 +25,7 @@ def builtin_shaders(compiler, runtime, folder):
     constants=re.search(r'std::string ShaderHooks::Constants\(\) const \{ return (.*?); \}',shader_cpp)[1]
     point=re.search(r'std::string PointHlsl\(\) \{.*?return Common\(\) \+ (R"\(.*?\)");',shader_cpp,re.S)[1]
     exporter=folder/'shader-source-export.cpp'
-    exporter.write_text('''#include "gpu/gtao.h"
+    exporter.write_text('''#include "gpu/cacao.h"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -47,12 +47,12 @@ int main(int argc,char** argv) {
         auto source="#define SAMPLES "+std::to_string(samples)+"\\n"+kOutlineHlsl;
         emit(source,"vs","vs_5_0");emit(source,"ps","ps_5_0");
     }
-    for(const auto& shader:gpu::Gtao::ShaderSources())emit(shader.source,shader.entry,shader.profile);
+    for(const auto& shader:gpu::Cacao::ShaderSources())emit(shader.source,shader.entry,shader.profile);
     emit(std::string(kCommonHead)+'''+constants+'+kCommonTail+'+point+''',"main","gs_5_0");
 }
 ''',encoding='utf-8')
     exe=folder/'shader-source-export.exe'
-    subprocess.run([compiler,'-std=c++20','-O2','-fuse-ld=lld','-I',str(ROOT/'sdk/runtime'),str(exporter),str(ROOT/'sdk/runtime/gpu/gtao.cpp'),'-ld3d12','-ldxgi','-ld3dcompiler','-o',str(exe)],check=True)
+    subprocess.run([compiler,'-std=c++20','-O2','-fuse-ld=lld','-I',str(ROOT/'sdk/runtime'),str(exporter),str(ROOT/'sdk/runtime/gpu/cacao.cpp'),'-ld3d12','-ldxgi','-ld3dcompiler','-o',str(exe)],check=True)
     result=subprocess.run([str(exe),str(folder)],capture_output=True,text=True,check=True)
     for line in result.stdout.splitlines():
         name,entry,profile=line.split()

@@ -18,7 +18,7 @@ std::mutex trace_mutex;
 
 bool Enabled() {
     static const bool enabled = [] {
-        const char* value = std::getenv("MR_PROGRESSION_TRACE");
+        const char* value = diag::Environment("MR_PROGRESSION_TRACE");
         return value && std::strcmp(value, "1") == 0;
     }();
     return enabled;

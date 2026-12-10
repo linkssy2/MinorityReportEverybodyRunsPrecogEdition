@@ -18,3 +18,4 @@ $license = Join-Path $env:WindowsSdkDir "Licenses/$($env:WindowsSDKVersion.TrimE
 if (!(Test-Path -LiteralPath $license)) { throw 'Windows SDK redistribution license missing.' }
 New-Item -ItemType Directory -Force "$projectRoot/$BuildDirectory/licenses" | Out-Null
 Copy-Item -LiteralPath $license -Destination "$projectRoot/$BuildDirectory/licenses/windows-sdk-license.rtf"
+Copy-Item -LiteralPath "$projectRoot/sdk/runtime/gpu/cacao/LICENSE.txt" -Destination "$projectRoot/$BuildDirectory/licenses/fidelityfx-cacao.txt"

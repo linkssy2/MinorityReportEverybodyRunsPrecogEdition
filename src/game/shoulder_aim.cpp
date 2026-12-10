@@ -35,7 +35,7 @@ template<class T> void Write(uint8_t* base, uint32_t address, const T& value) {
 }
 bool Finite(Vec3 v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
 bool Trace(unsigned kind) {
-    static const bool enabled = [] { const char* value = std::getenv("MR_CAMERA_TRACE"); return value && !std::strcmp(value,"1"); }();
+    static const bool enabled = [] { const char* value = diag::Environment("MR_CAMERA_TRACE"); return value && !std::strcmp(value,"1"); }();
     static std::array<std::atomic<unsigned>,5> rows{};
     if (!enabled) return false;
     const unsigned n = rows[kind].fetch_add(1, std::memory_order_relaxed);

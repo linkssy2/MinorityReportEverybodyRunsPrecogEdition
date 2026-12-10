@@ -78,6 +78,7 @@ thread_local Reload reload;
 struct ReloadTrace {uint32_t requests=0,active=0,events=0;};
 thread_local ReloadTrace reload_trace;
 void Trace(const char* event,X86Context& ctx,const Owner& o,uint32_t attempt,uint32_t detail=0){
+#ifndef XBE_QUIET_RELEASE
     if(!attempt||attempt>64)return;
     int loaded=-1,capacity=-1,total=-1;uint32_t ready=UINT32_MAX,private_pose=0;
     for(const auto& m:magazines)if(Same(m.owner,o)){loaded=m.loaded;capacity=m.capacity;private_pose=m.private_reload;break;}
@@ -87,10 +88,13 @@ void Trace(const char* event,X86Context& ctx,const Owner& o,uint32_t attempt,uin
     LOGR("RELOAD attempt=%u event=%s stage=%u detail=%u hero=%08X weapon=%08X component=%08X proc=%08X command=%08X tree=%08X clip=%08X loaded=%d capacity=%d total=%d ready=%u private=%u eax=%08X ebx=%08X ecx=%08X esi=%08X edi=%08X ebp=%08X esp=%08X stack0=%08X stack4=%08X stack14=%08X stack18=%08X stack34=%08X",
         attempt,event,uint32_t(reload.stage),detail,o.hero,o.weapon,o.component,o.proc,reload.command,reload.tree,reload.clip,
         loaded,capacity,total,ready,private_pose,ctx.eax,ctx.ebx,ctx.ecx,ctx.esi,ctx.edi,ctx.ebp,ctx.esp,stack[0],stack[1],stack[2],stack[3],stack[4]);
+#endif
 }
 void TraceOnce(const char* event,X86Context& ctx,uint32_t bit,uint32_t detail=0){
+#ifndef XBE_QUIET_RELEASE
     if(reload_trace.events&bit)return;reload_trace.events|=bit;
     Trace(event,ctx,reload.owner,reload_trace.active,detail);
+#endif
 }
 bool Alive(const Magazine& m){
     uint32_t world=0,h=0,c=0,owner=0,vt=0;const auto& o=m.owner;
@@ -259,7 +263,7 @@ void MinorityWeaponMagazineFrame(X86Context& ctx,uint8_t* base){
     if(reload.stage!=Stage::None&&(!SameReload(reload.owner,o)||reload.stage==Stage::Queued)){TraceOnce("frame_cancel",ctx,1);reload={};}
     auto* m=Find(o,true);if(!m||!Read(base,0x2dc084,input))return;
     const bool edge=MinorityPcReloadX(base,input);
-    const uint32_t attempt=edge&&reload_trace.requests<64?++reload_trace.requests:0;
+    const uint32_t attempt=diag::Enabled&&edge&&reload_trace.requests<64?++reload_trace.requests:0;
     if(edge)Trace("edge",ctx,o,attempt);
     uint32_t disabled=0,button=0;
     if(!Field(base,input,0x10c,disabled)){if(edge)Trace("input_unavailable",ctx,o,attempt);return;}

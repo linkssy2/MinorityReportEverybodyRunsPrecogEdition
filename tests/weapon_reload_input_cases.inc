@@ -72,15 +72,15 @@ void DiagnosticCases(){
     Setup();private_playback=true;Frame();Shot();Begin();W(tree+0x50,1.15f);Complete();End();
     for(const char* event:{"edge","queued","accepted","playback_private","started","completed"}){
         const std::string wanted=std::string("event=")+event+" ";
-        CHECK(std::count_if(reload_log.begin(),reload_log.end(),[&](const auto& line){return line.find(wanted)!=std::string::npos;})==1);
+        CHECK(std::count_if(reload_log.begin(),reload_log.end(),[&](const auto& line){return line.find(wanted)!=std::string::npos;})==(diag::Enabled?1:0));
     }
     CHECK(Hud()=="5/4"&&R<int>(component+0x1c)==9);
     Setup();Frame();Shot();Frame(true,true);Frame();
     CHECK(weapon_magazine::reload.stage==weapon_magazine::Stage::None);
-    CHECK(std::count_if(reload_log.begin(),reload_log.end(),[](const auto& line){return line.find("event=frame_cancel ")!=std::string::npos;})==1);
+    CHECK(std::count_if(reload_log.begin(),reload_log.end(),[](const auto& line){return line.find("event=frame_cancel ")!=std::string::npos;})==(diag::Enabled?1:0));
     Setup();Frame();const auto original=weapon_magazine::magazines;
     for(unsigned i=0;i<80;++i)Frame(true,true);
-    CHECK(reload_log.size()==128&&weapon_magazine::reload_trace.requests==64);
+    CHECK(reload_log.size()==(diag::Enabled?128u:0u)&&weapon_magazine::reload_trace.requests==(diag::Enabled?64u:0u));
     CHECK(!std::memcmp(original.data(),weapon_magazine::magazines.data(),sizeof(original))&&R<int>(component+0x1c)==10);
     std::puts("PASS normal-log reload witness: exact native transaction milestones and queued-expiry outcome,64-request bound, unchanged magazine/ammo and existing CPU/guest preservation checks.");
 }

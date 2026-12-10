@@ -586,6 +586,12 @@ void Dump(uint64_t key, const TextureDesc& d, const uint8_t* guest, const uint32
     });
 }
 
+void Release(uint64_t key) {
+    std::lock_guard lock(g.lock);
+    g.asked.erase(key);
+    g.loaded.erase(key);
+}
+
 Lookup Take(uint64_t key, Image& out) {
     auto file = g.files.find(key);
     if (!g.set.replacing || file == g.files.end()) return Lookup::None;

@@ -44,7 +44,7 @@ bool Descendant(uint8_t* base, uint32_t entity, uint32_t hero) {
     return false;
 }
 void Trace(uint8_t* base, uint32_t hero, uint32_t tree, const char* clip) {
-    static const bool enabled = [] { const char* v = std::getenv("MR_CAMERA_TRACE"); return v && !std::strcmp(v, "1"); }();
+    static const bool enabled = [] { const char* v = diag::Environment("MR_CAMERA_TRACE"); return v && !std::strcmp(v, "1"); }();
     static thread_local unsigned rows = 0, samples = 0;
     static thread_local uint32_t last = 0;
     uint32_t now = 0;

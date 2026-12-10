@@ -97,7 +97,7 @@ void MinorityHeroesRefresh(X86Context& ctx, uint8_t* base) {
     std::memcpy(base + ctx.esp - 4, &stack_word, sizeof(stack_word));
     // Both on and off rebuild here, before the native count/locked-menu test.
     static std::atomic<unsigned> reports{0};
-    if (reports.load(std::memory_order_relaxed) < 8 && reports.fetch_add(1, std::memory_order_relaxed) < 8)
+    if (diag::Enabled && reports.load(std::memory_order_relaxed) < 8 && reports.fetch_add(1, std::memory_order_relaxed) < 8)
         LOGR("CHEATS alternate_heroes=%s native_roster_refreshed ui=%08X", unlock_roster ? "all" : "original", ctx.esi);
 }
 

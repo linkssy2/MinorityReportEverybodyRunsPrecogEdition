@@ -36,6 +36,7 @@ if args.launcher_build:
         runtime['GameData/'+name]=build/name
     runtime['GameData/d3dcompiler_47.dll']=build/'d3dcompiler_47.dll'
     runtime['GameData/licenses/windows-sdk-license.rtf']=build/'licenses/windows-sdk-license.rtf'
+    runtime['GameData/licenses/fidelityfx-cacao.txt']=build/'licenses/fidelityfx-cacao.txt'
     runtime={name:path for name,path in runtime.items() if not name.startswith('GameData/shader-sources/')}
     for path in (build/'shader-sources').glob('*.hlsl'):runtime['GameData/shader-sources/'+path.name]=path
 if args.runtime_build:
@@ -48,6 +49,10 @@ if args.runtime_build:
     for name,key in [('MinorityReport.exe','verified_exe_sha256'),('MinorityReport.dll','verified_dll_sha256')]:
         if digest(build/name)!=proof[key]:raise ValueError('Stale runtime verification: '+name)
         runtime['GameData/'+name]=build/name
+    recipes={p.name:digest(p) for p in (build/'pipeline-recipes').glob('*.pso')}
+    if recipes != proof.get('pipeline_recipes',{}):raise ValueError('Pipeline catalogue differs from verified recipes')
+    runtime={name:path for name,path in runtime.items() if not name.startswith('GameData/pipeline-recipes/')}
+    for name in recipes:runtime['GameData/pipeline-recipes/'+name]=build/'pipeline-recipes'/name
     runtime['GameData/compiler/MinorityReport.lib']=build/'compiler/MinorityReport.lib'
     runtime['GameData/compiler/config/game.toml']=build/'compiler/config/game.toml'
 # Package-specific documentation and ledger; leave the user's installed copy intact.
@@ -75,7 +80,15 @@ if args.launcher_build:
     readme=readme.replace('Play Precog Edition.exe starts the game directly.', 'Open Precog Edition Launcher.exe and select INSTALL GAME for first setup.\nProgress and shader preparation stay inside the launcher. After success select\nPLAY GAME. Play Precog Edition.exe opens setup when needed, otherwise starts play.')
     readme=readme.replace("The game's installation screen prepares the captured shader catalogue once.", 'The launcher installation prepares the captured shader catalogue once on Windows.')
     (metadata/'README.txt').write_text(readme,encoding='utf-8')
+upgrade_notice=(root/'docs/UPDATING.txt').read_text(encoding='utf-8')
+(metadata/'README.txt').write_text(upgrade_notice+'\n\n'+readme,encoding='utf-8')
 runtime['GameData/README.txt']=metadata/'README.txt'
+runtime['recomplauncher.json']=root/'launcher/recomplauncher.json'
+runtime['tools/recomplauncher.py']=root/'launcher/recomplauncher.py'
+for name in ['installation.py','update.py']:
+    runtime['tools/setup/'+name]=root/'launcher/linux'/name
+for path in (root/'launcher/python').iterdir():
+    if path.is_file():runtime['tools/python/'+path.name]=path
 runtime['README-LINUX.txt']=root/'launcher/linux/README-LINUX.txt'
 ledger=json.loads((portable/'release-manifest.json').read_text())
 ledger['version']=args.version
@@ -99,13 +112,16 @@ runtime={name:path for name,path in runtime.items() if name not in {'Play Precog
 # Each platform has its own update baseline; a Windows update must not add Linux files.
 for flavor,files in [('Windows-x64',runtime),('Linux-Proton',linux)]:
     platform_ledger=dict(ledger)
-    managed={row['path'] for row in ledger['files']}|{name for name in files if name.startswith(('GameData/linux/','GameData/shader-sources/','GameData/licenses/'))}|{'GameData/d3dcompiler_47.dll'}
+    managed={row['path'] for row in ledger['files']}|{name for name in files if name.startswith(('tools/','GameData/linux/','GameData/shader-sources/','GameData/pipeline-recipes/','GameData/licenses/'))}|{'GameData/d3dcompiler_47.dll','recomplauncher.json'}
     platform_ledger['files']=[dict(path=name,bytes=path.stat().st_size,sha256=digest(path)) for name,path in sorted(files.items()) if name in managed]
     destination=metadata/(flavor+'-release-manifest.json')
     destination.write_text(json.dumps(platform_ledger,indent=2)+'\n')
     files['release-manifest.json']=destination
 assert not any(name.endswith('.sh') or 'linux' in name.lower() for name in runtime)
 source={}
+source['docs/UPDATING.txt']=root/'docs/UPDATING.txt'
+source['docs/RECOMPLAUNCHER.md']=root/'docs/RECOMPLAUNCHER.md'
+source['docs/PIPELINE-PREWARMING.md']=root/'docs/PIPELINE-PREWARMING.md'
 suffixes={'.py','.cpp','.h','.hpp','.inl','.inc','.def','.ps1','.bat','.cmake','.toml','.json','.md','.txt','.yml','.yaml','.hlsl','.c','.sh','.xaml','.manifest','.in','.s','.rc','.cs','.natvis'}
 for directory in ['src','config','scripts','tools','tests','sdk','launcher']:
     for path in (root/directory).rglob('*'):

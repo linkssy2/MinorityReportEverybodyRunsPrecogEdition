@@ -20,7 +20,25 @@ namespace logx { void Write(Level, const char*, ...) { ++reports; } }
 template<class T> void W(uint32_t address, T value) { std::memcpy(guest.data() + address, &value, sizeof(value)); }
 constexpr uint32_t ui = 0x1000, page = 0x3000, child = 0x4000, storage = 0x10000;
 unsigned native_calls = 0;
+unsigned empty_calls = 0;
+bool empty_case = false;
 void x86_icall(X86Context& ctx, uint8_t*, uint32_t target) {
+    if (empty_case) {
+        uint32_t arg = 0; std::memcpy(&arg, guest.data() + ctx.esp + 4, 4);
+        const uint32_t targets[]{0x1bce70, 0xb0be0, 0xb0be0, 0x1b1380};
+        CHECK(empty_calls < 4 && target == targets[empty_calls]);
+        if (empty_calls == 0) CHECK(ctx.ecx == ui && arg == 7);
+        if (empty_calls == 1 || empty_calls == 2) {
+            CHECK(std::strcmp(reinterpret_cast<char*>(guest.data()+arg), empty_calls == 1 ? "No saved games found." : "Back") == 0);
+            W(ctx.ecx, empty_calls);
+        }
+        if (empty_calls == 3) {
+            CHECK(ctx.ecx == ui && arg == 1);
+            uint32_t args[3]; std::memcpy(args,guest.data()+ctx.esp+8,sizeof(args));
+            CHECK(args[0] == 2 && args[1] == 0 && args[2] == 0);
+        }
+        ++empty_calls; return;
+    }
     CHECK(target == 0x1bce70 && ctx.ecx == ui);
     uint32_t arg = 0; std::memcpy(&arg, guest.data() + ctx.esp + 4, 4); CHECK(arg == 6);
     ++native_calls; W(storage + 0x4150, 7u); ctx.eax = 1;
@@ -33,6 +51,7 @@ void Setup(uint32_t parent = 0x27, uint32_t panel = 0x28) {
     W(ui + 0x4fc, 0x5000u); W(ui + 0x53c, 0x6000u); W(ui + 0xaf4, 0x7000u);
     W(ui + 0xac0, 1u); W(ui + 0xac4, 0u); W(child + 0x2c, 0x8000u); W(child + 0x30, 0x8004u);
     W(0x8000, 0x9000u); W(0x9018, uint8_t(1));
+    W(storage + 0x20, uint8_t(1));
 }
 void Select(bool change, uint32_t action = UINT32_MAX) {
     X86Context ctx; std::memset(&ctx, 0x5a, sizeof(ctx)); ctx.esi = ui; ctx.edx = action;
@@ -50,6 +69,28 @@ void Back(uint32_t selected, uint32_t expected_selected) {
     CHECK(std::memcmp(&expected, &ctx, sizeof(ctx)) == 0 && before == guest);
 }
 int main() {
+    for (uint32_t input : {UINT32_MAX, 6u}) {
+        Setup(0xd,0xe); W(ui+0x56c,3u); W(storage+0x20,uint8_t(0));
+        X86Context ctx{}; ctx.ebp=ui; ctx.esp=0x30000; W(ctx.esp+0x3c,input);
+        auto before=guest; auto expected=ctx;
+        W(ctx.esp+0x3c,UINT32_MAX); auto after=guest; guest=before;
+        empty_case=true; empty_calls=0;
+        CHECK(!MinorityStorageLoadReady(ctx,guest.data()));
+        CHECK(empty_calls==4 && guest==after && std::memcmp(&ctx,&expected,sizeof(ctx))==0);
+        empty_case=false;
+    }
+    Setup(0xd,0xe); Panel empty_panel{0xd,0xe,child,storage};
+    CHECK(!EmptyLoad(guest.data(),empty_panel));
+    W(storage+0x20,uint8_t(0)); CHECK(EmptyLoad(guest.data(),empty_panel));
+    for(uint32_t i=0;i<8;++i) {
+        W(storage+0x20+i*0x81c,uint8_t(1)); CHECK(!EmptyLoad(guest.data(),empty_panel));
+        W(storage+0x20+i*0x81c,uint8_t(0));
+    }
+    W(storage+0x414d,uint8_t(1)); CHECK(!EmptyLoad(guest.data(),empty_panel));
+    W(storage+0x414d,uint8_t(0));
+    for(uint32_t error:{0xfffffff6u,0xfffffffeu,0xfffffff3u,1u}) {
+        W(storage+0x4128,error); CHECK(!EmptyLoad(guest.data(),empty_panel));
+    }
     auto slots = [](bool accept) {
         X86Context ctx{}; ctx.ebp = ui; ctx.esi = storage; ctx.eax = 2;
         auto before = guest; auto expected = ctx;
@@ -117,6 +158,6 @@ int main() {
     W(storage + 0x4150, UINT32_MAX); W(page + 8, 0x29u); W(child + 8, 0x2au);
     Select(false); Back(0x2a, 0x28); // slot view never auto-selects; cancel skips picker
     for (int i = 0; i < 20; ++i) { Setup(); Select(true); }
-    CHECK(reports == 8);
+    CHECK(reports == (diag::Enabled ? 8u : 0u));
     std::puts("PASS: sole PC backend selection, original user input, busy/error/modal/slot exclusion, Back routing, bounded logs and exact CPU/memory preservation");
 }

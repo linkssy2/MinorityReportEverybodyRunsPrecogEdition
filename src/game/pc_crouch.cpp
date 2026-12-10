@@ -135,7 +135,7 @@ struct GrabDiagnostic {
 };
 thread_local GrabDiagnostic grab_diagnostic;
 bool GrabTraceEnabled() {
-    static const bool enabled = [] { const char* s = std::getenv("MR_CAMERA_TRACE"); return s && !std::strcmp(s, "1"); }();
+    static const bool enabled = [] { const char* s = diag::Environment("MR_CAMERA_TRACE"); return s && !std::strcmp(s, "1"); }();
     return enabled;
 }
 bool GrabTraceCurrent(uint8_t* base) {
@@ -244,7 +244,7 @@ void MinorityPcActions(X86Context& ctx, uint8_t* base) {
         const bool reload_edge=fresh&&edge(snapshot.reload_serial,pc_pulses.reload_serial);
         if(fresh)pc_pulses={base,input,snapshot.epoch,snapshot.serial,
             edge(snapshot.reload_serial,pc_pulses.reload_serial),snapshot.reload_serial,snapshot.next_weapon_serial,snapshot.previous_weapon_serial,snapshot.wheel_serial};
-        if(reload_edge&&reload_diagnostic_attempts<64){
+        if(diag::Enabled&&reload_edge&&reload_diagnostic_attempts<64){
             uint32_t flow=0,outer=0,child=0,inner=0,disabled=0;
             const bool valid=CrouchRead(base,0x2df858,flow)&&CrouchRead(base,flow,outer)&&
                 (outer!=3||(CrouchField(base,flow,0x10,child)&&CrouchField(base,child,0xc,inner)))&&

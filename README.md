@@ -40,7 +40,7 @@ Open **Options → Graphics** from the main or pause menu. Start with the defaul
 
 ## Installation
 
-**Version 0.1.1 includes the shader compiler fix.** No separate repair ZIP is needed. Existing HD textures remain compatible; keep your installed pack. See [upgrade instructions](docs/RELEASES.md).
+**Updating from 0.1.1 to 0.1.2 requires the full platform download. The old launcher cannot install this update automatically.** Close the game and launcher, then merge the new package into your existing folder. Keep your ISO, saves, settings, HD textures and caches. [Read the upgrade checklist](docs/UPDATING.txt) before updating.
 
 ### Choose a package
 
@@ -51,7 +51,7 @@ Open **Options → Graphics** from the main or pause menu. Start with the defaul
 | **HD-Textures ZIP (three parts)** | Optional artwork replacements; download all three parts and join before installation. |
 | **Source ZIP** | Development files; not a ready-to-play download. |
 
-**[Download Precog Edition 0.1.1](https://github.com/linkssy2/MinorityReportEverybodyRunsPrecogEdition/releases/tag/v0.1.1)** — Windows ZIP, experimental Linux-Proton tar.gz, source ZIP, and optional HD texture pack.
+**[Download Precog Edition 0.1.2](https://github.com/linkssy2/MinorityReportEverybodyRunsPrecogEdition/releases/tag/v0.1.2)** — Windows ZIP, experimental Linux-Proton tar.gz, source ZIP, and optional HD texture pack.
 
 ### Windows
 
@@ -126,7 +126,7 @@ Enable **Over-the-shoulder controls** in Controls for the optional PC camera. Je
 
 - **Saves:** `GameData/hdd`. **Settings:** `GameData/settings.toml`. Back these up before moving between test builds.
 - **Portability:** move the whole installation folder, including its ISO and saves.
-- **Updates:** the launcher includes **Check for Updates**. Compatible verified update packages replace changed program files while preserving the ISO, saves, settings, and HD pack. Successful updates clean up verified old program copies; failures retain recovery files. For 0.1.0 to 0.1.1, use the full-package upgrade in the release notes; no automatic delta is offered for this transition.
+- **Updates:** the launcher includes **Check for Updates**. Compatible verified update packages replace changed program files while preserving the ISO, saves, settings, and HD pack. Successful updates clean up verified old program copies; failures retain recovery files. For 0.1.1 to 0.1.2, use the full-package upgrade in the release notes; no automatic delta is offered for this transition.
 - **Shader preparation:** installation currently prepares 176 known programs. New shader variants and GPU pipelines can still compile during play; preparation reduces known compilation work but does not guarantee zero stutter.
 - **Missing mouse input:** check Controls and use **F1** to release/capture gameplay keyboard and mouse input.
 - **Reporting problems:** include the build revision, level/menu, reproduction steps, hardware, and a screenshot or short clip. Logs are in `GameData/logs`. Do not attach your ISO or game assets.
@@ -141,7 +141,7 @@ This is a work in progress. Windows save selection has been checked in a 60 FPS 
 - **Treyarch and Activision** — original Xbox game development and publishing. Credit also belongs to the artists, programmers, designers, performers, and all other contributors listed in the game's credits.
 - **Fox Interactive / Twentieth Century Fox and DreamWorks** — original licensed property and production credits. Original names, artwork, and trademarks belong to their respective owners.
 - **[Zydis](https://github.com/zyantific/zydis), [toml++](https://github.com/marzer/tomlplusplus), [Dear ImGui](https://github.com/ocornut/imgui), [SDL](https://github.com/libsdl-org/SDL), and [LLVM](https://llvm.org/)** — decoding, configuration, interface, input, and compilation dependencies.
-- **[Intel XeGTAO](https://github.com/GameTechDev/XeGTAO)** — ambient-occlusion technology. [Included license](sdk/runtime/gpu/xegtao/LICENSE).
+- **[AMD FidelityFX CACAO](https://github.com/GPUOpen-Effects/FidelityFX-CACAO)** — ambient-occlusion technology, based on Intel ASSAO. [Included license](sdk/runtime/gpu/cacao/LICENSE.txt).
 - **[XenonRecomp](https://github.com/hedge-dev/XenonRecomp), [xemu](https://github.com/xemu-project/xemu), and [Cxbx-Reloaded](https://github.com/Cxbx-Reloaded/Cxbx-Reloaded)** — acknowledged upstream inspiration and reference projects. See [XboxXBERecomp credits](sdk/README.md#credits).
 
 Third-party components retain their own licenses. This page does not grant rights to redistribute original game content. Developers should follow [AGENTS.md](AGENTS.md) and build through `scripts/build.ps1`; original assets and generated game code stay private.

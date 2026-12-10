@@ -10,6 +10,10 @@ catalog=json.loads((ROOT/'analysis/launcher/shader-prep-catalog.json').read_text
 count=len(catalog['programs'])
 assert count>=50
 assert {p['profile'] for p in catalog['programs']}=={'vs_5_0','ps_5_0','gs_5_0','cs_5_0'}
+assert {
+    'FFX_CACAO_PrepareNativeDepthsAndMips', 'FFX_CACAO_PrepareNativeNormals',
+    'FFX_CACAO_GenerateQ2', 'FFX_CACAO_EdgeSensitiveBlur2', 'FFX_CACAO_Apply'
+} <= {p['entry'] for p in catalog['programs']}
 def run(name,success=True):
     result=subprocess.run([str(helper),str(fixture)],capture_output=True,text=True,timeout=60)
     (fixture/(name+'.log')).write_text(result.stdout+result.stderr)

@@ -17,6 +17,7 @@ foreach ($reference in @('System.dll','System.Core.dll','System.Web.Extensions.d
 }
 $executable = Join-Path $output 'Precog Edition Launcher.exe'
 $sources = @((Join-Path $source 'Launcher.cs'), (Join-Path $source 'HdPack.cs'), (Join-Path $source 'ReleaseUpdate.cs'), (Join-Path $source 'GameInstallation.cs'))
+$sources += Join-Path $source 'LaunchDiagnostics.cs'
 if ($Test) {
     $executable = Join-Path $output 'PrecogLauncherTests.exe'
     $arguments += '/main:LauncherTests'

@@ -1,0 +1,33 @@
+UPDATING TO PRECOG EDITION 0.1.2
+
+IMPORTANT: Updating from 0.1.1 requires the full Windows ZIP or Linux-Proton
+tar.gz. The old launcher's Check for Updates cannot install this release's new
+pipeline and integration files. No automatic incremental update is offered
+for this transition. Do not rely on the old updater to install 0.1.2.
+
+1. Close the game and launcher, including any Steam-launched copy.
+2. Back up GameData/hdd (saves) and GameData/settings.toml.
+3. Extract the matching platform archive, then merge its contents into your
+   existing installation folder. Allow replacement of matching program files.
+   Do not place the new folder inside the old folder or delete the old folder.
+4. Keep assets, GameData/hdd, GameData/settings.toml, GameData/textures,
+   GameData/cache and, on Linux, .proton. The packages do not contain your ISO,
+   saves, personal settings, installed HD textures or machine-specific caches.
+5. Open the launcher. Run setup if requested. It reuses the retained ISO and
+   compatible shader cache; missing or changed shaders may need preparation.
+
+Keep your installed HD pack. It is unchanged and remains a separate download.
+You do not need to import the ISO or reinstall HD textures again when those
+files are retained. An intact installation does not need game recompilation
+just to apply this prebuilt update.
+
+RecompLauncher users: apply its package update, then run Easy Setup if needed.
+Keep RECOMPLAUNCHER_DATA intact. Managed data and standalone saves are separate.
+External RecompLauncher UI acceptance is not yet verified.
+
+Future incremental updates require a compatible verified update package;
+their availability is not guaranteed. Failed updates may retain recovery files.
+Do not delete recovery files while an update is incomplete.
+
+Linux uses a native Python/Tk setup window, but the game runs through Proton.
+Live Linux and Steam Deck gameplay remain unverified for this candidate.

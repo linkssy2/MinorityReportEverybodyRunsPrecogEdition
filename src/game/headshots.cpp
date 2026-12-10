@@ -67,7 +67,7 @@ void MinorityHeadshotDamage(X86Context& ctx,uint8_t* base) {
         !Field(base,ctx.esp,0xc,damage)||!std::isfinite(damage)||damage<=0||!std::isfinite(damage*2)) return;
     damage*=2;
     std::memcpy(base+ctx.esp+0xc,&damage,sizeof(damage));
-    static const bool trace=[] { const char* s=std::getenv("MR_CAMERA_TRACE");return s&&!std::strcmp(s,"1"); }();
+    static const bool trace=[] { const char* s=diag::Environment("MR_CAMERA_TRACE");return s&&!std::strcmp(s,"1"); }();
     static unsigned rows=0;
     if (trace&&rows++<32) LOGR("CAMERA event=headshot target=%08X source=%08X damage=%.4f multiplier=2",scope.target,source,damage);
 }

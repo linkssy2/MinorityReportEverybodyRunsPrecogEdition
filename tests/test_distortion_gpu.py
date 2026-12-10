@@ -69,7 +69,7 @@ int main(){Run(false);Run(true);}
             shader = SDK/'gpu/shaders.cpp'
             def run(source):
                 command = [compiler, '-std=c++20', '-O1', '-fuse-ld=lld', '-I', str(SDK),
-                           str(cpp), str(source), str(SDK/'gpu/gtao.cpp'), '-o', str(exe), '-ld3d12', '-ldxgi', '-ld3dcompiler']
+                           str(cpp), str(source), str(SDK/'gpu/cacao.cpp'), '-o', str(exe), '-ld3d12', '-ldxgi', '-ld3dcompiler']
                 result = subprocess.run(command, capture_output=True, text=True, timeout=90)
                 self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
                 return subprocess.run([str(exe)], capture_output=True, text=True, timeout=90)

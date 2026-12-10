@@ -2,7 +2,7 @@
 
 Target lookup, depth-read resolution and shader-cache storage are local fixture
 boundaries; native viewport/state routing, Begin restoration, ApplySettings and
-Gtao itself are compiled directly from production. No game or live input.
+Cacao itself are compiled directly from production. No game or live input.
 """
 from pathlib import Path
 import shutil
@@ -11,13 +11,13 @@ import tempfile
 import unittest
 
 from test_draw_accent_queue import function
-from test_gtao_gpu import DRIVER as GPU_DRIVER
+from test_cacao_gpu import DRIVER as GPU_DRIVER
 
 ROOT = Path(__file__).resolve().parents[1]
 SDK = ROOT / "sdk/runtime"
 
 
-class GtaoBackendTests(unittest.TestCase):
+class CacaoBackendTests(unittest.TestCase):
     def test_actual_boundary_routes_restores_and_retires(self):
         compiler = shutil.which("clang++")
         if not compiler:
@@ -33,12 +33,12 @@ class GtaoBackendTests(unittest.TestCase):
             cpp, exe = folder / "test.cpp", folder / "test.exe"
             cpp.write_text(fixture, encoding="utf-8")
             r = subprocess.run([compiler, "-std=c++20", "-O1", "-DXBE_RELEASE", "-fuse-ld=lld", "-I", str(SDK), str(cpp),
-                                str(SDK / "gpu/gtao.cpp"), "-o", str(exe), "-ld3d12", "-ldxgi", "-ld3dcompiler"],
+                                str(SDK / "gpu/cacao.cpp"), "-o", str(exe), "-ld3d12", "-ldxgi", "-ld3dcompiler"],
                                capture_output=True, text=True, timeout=90)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([str(exe)], capture_output=True, text=True, timeout=90)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            self.assertIn("GTAO backend passed", r.stdout)
+            self.assertIn("CACAO backend passed", r.stdout)
             print(r.stdout.strip())
 
 
@@ -85,8 +85,8 @@ public:
     ComPtr<ID3D12GraphicsCommandList> cl_;
     ComPtr<ID3D12DescriptorHeap> srv_heap_,smp_heap_;
     ComPtr<ID3D12RootSignature> root_;
-    Gtao gtao_;
-    bool gtao_active_=false,read_fail=false,outline_bound_=true;
+    Cacao cacao_;
+    bool cacao_active_=false,read_fail=false,outline_bound_=true;
 struct {} binds_;
 void ReleasePackTextures(){}
 void DiscardDrawOutline(void*,const char*){}
@@ -143,7 +143,10 @@ void verifyBackend(IDXGIAdapter* adapter,const char* name) {
     Target color,depth;depth.depth=true;depth.data=2;depth.fmt=DXGI_FORMAT_R32_FLOAT;
     color.data=1;color.res=f.texture(F,D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET);
     depth.res=f.texture(DXGI_FORMAT_R32_FLOAT,D3D12_RESOURCE_FLAG_NONE);
-    f.upload(depth.res.Get(),std::vector<float>(W*H,1.f-ndc(3.f)));depth.state=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+    // A real depth step must occlude; a flat plane should remain clear.
+    std::vector<float> scene(W*H,1.f-ndc(3.f));
+    for(UINT y=0;y<H;++y)for(UINT x=0;x<3*W/4;++x)scene[y*W+x]=1.f-ndc(2.5f);
+    f.upload(depth.res.Get(),scene);depth.state=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     const auto rtv=f.rtvs->GetCPUDescriptorHandleForHeapStart();f.device->CreateRenderTargetView(color.res.Get(),nullptr,rtv);
     f.transition(color.res.Get(),color.state,D3D12_RESOURCE_STATE_RENDER_TARGET);color.state=D3D12_RESOURCE_STATE_RENDER_TARGET;
     const float clear[]{.8f,.6f,.4f,.37f};f.list->ClearRenderTargetView(rtv,clear,0,nullptr);
@@ -153,7 +156,7 @@ void verifyBackend(IDXGIAdapter* adapter,const char* name) {
         backend.AmbientOcclusion(state,projection());
         CHECK(backend.reads==0&&backend.changes.empty()&&backend.frame.effects.empty());
         CHECK(backend.bound_rt_==&backend.targets_[1]&&backend.bound_ds_==&backend.targets_[2]);
-        CHECK(f.compiled.empty()&&!backend.gtao_active_);
+        CHECK(f.compiled.empty()&&!backend.cacao_active_);
     };
     State invalid=base;
     invalid=base;invalid.viewport.w=0;unchanged(invalid);
@@ -183,18 +186,18 @@ void verifyBackend(IDXGIAdapter* adapter,const char* name) {
     // bindings without retaining a token or claiming an applied effect.
     auto unsupported=projection();unsupported[8]=.1f;
     backend.AmbientOcclusion(base,unsupported);
-    CHECK(f.compiled.empty()&&backend.frame.effects.empty()&&!backend.gtao_active_);
+    CHECK(f.compiled.empty()&&backend.frame.effects.empty()&&!backend.cacao_active_);
     CHECK(!backend.bound_rt_&&!backend.bound_ds_);backend.changes.clear();
 
     backend.AmbientOcclusion(base,projection());
-    CHECK(backend.gtao_active_&&backend.frame.effects.size()==1&&f.compiled.size()==7);
+    CHECK(backend.cacao_active_&&backend.frame.effects.size()==1&&f.compiled.size()==gpu::Cacao::ShaderSources().size());
     CHECK(!backend.bound_rt_&&!backend.bound_ds_&&logs==0&&report_calls>0);
     CHECK(backend.changes.size()==2);
     CHECK(backend.changes[0].resource==depth.res.Get()&&backend.changes[0].after==D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     CHECK(backend.changes[1].resource==color.res.Get()&&backend.changes[1].after==D3D12_RESOURCE_STATE_RENDER_TARGET);
     std::weak_ptr<void> lifetime=backend.frame.effects[0];
     app::settings.ambient_occlusion=false;backend.ApplySettings();
-    CHECK(!backend.gtao_active_&&!lifetime.expired()&&backend.flushes==0);
+    CHECK(!backend.cacao_active_&&!lifetime.expired()&&backend.flushes==0);
     const auto pixels=f.read(color.res.Get(),1); // completes the real GPU fence
     backend.frame.effects.clear();CHECK(lifetime.expired());
     const D3D12_RECT expected{LONG(uint64_t(321)*W/641),LONG(uint64_t(15)*H/479),
@@ -219,10 +222,10 @@ void verifyBackend(IDXGIAdapter* adapter,const char* name) {
     app::settings.ambient_occlusion=true;
     backend.targets_[1].state=D3D12_RESOURCE_STATE_COPY_SOURCE;
     backend.AmbientOcclusion(base,projection());
-    CHECK(backend.gtao_active_&&backend.frame.effects.size()==1);
+    CHECK(backend.cacao_active_&&backend.frame.effects.size()==1);
     lifetime=backend.frame.effects[0];app::mode.height=H+1;
     backend.ApplySettings();
-    CHECK(backend.flushes==1&&backend.targets_.empty()&&!backend.gtao_active_);
+    CHECK(backend.flushes==1&&backend.targets_.empty()&&!backend.cacao_active_);
     CHECK(backend.frame.effects.empty()&&lifetime.expired());
     CHECK(backend.free_rtv_.size()==1&&backend.free_dsv_.size()==1);
     CHECK(!backend.bound_rt_&&!backend.bound_ds_);f.noErrors();
@@ -241,7 +244,7 @@ int main(){
     }
     if(hardware)verifyBackend(hardware.Get(),"Hardware");
     ComPtr<IDXGIAdapter> warp;CHECK(SUCCEEDED(factory->EnumWarpAdapter(IID_PPV_ARGS(&warp))));verifyBackend(warp.Get(),"WARP");
-    puts("GTAO backend passed");
+    puts("CACAO backend passed");
 }
 '''
 

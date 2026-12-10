@@ -46,4 +46,8 @@ void Dump(uint64_t key, const TextureDesc& d, const uint8_t* guest, const uint32
 // None: replacement off, no pack image for key, or its file did not load
 Lookup Take(uint64_t key, Image& out);
 
+// Render thread only, after Ready was consumed and its GPU image is retired.
+// A later Take may load it again. Never cancel an in-flight Loading request here.
+void Release(uint64_t key);
+
 }  // namespace gpu::texturedumper

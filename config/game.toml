@@ -328,6 +328,11 @@ at = 0x000116BE
 call = "MinorityKeepCorpse"
 on_true = 0x00011875
 
+# Persistent ragdolls remain registered but must not hold an enemy group open.
+[[hook]]
+at = 0x000D8DA9
+call = "MinorityPersistentCorpseGroupMember"
+
 [[hook]]
 at = 0x0005CA7E
 call = "MinorityKeepProp"
@@ -1155,3 +1160,19 @@ call = "MinorityGraphicsHudText"
 [[hook]]
 at = 0x000244C4
 call = "MinorityWeaponWheelTimeEnd"
+# Temporary private ledge investigation; remove before release acceptance.
+[[hook]]
+at = 0x00034E70
+call = "MinorityLedgeContactBegin"
+[[hook]]
+at = 0x0003532F
+call = "MinorityLedgeContactEnd"
+
+[[hook]]
+at = 0x0011BD23
+call = "MinorityLedgeContactTarget"
+
+[[hook]]
+at = 0x00136688
+call = "MinorityFirearmAimConvergence"
+

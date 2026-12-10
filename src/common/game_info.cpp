@@ -44,6 +44,7 @@ const app::GameInfo app::kGame = {
     .pad = PcPad,                       // changes a polled pad
     .frame = pc::PublishFrame,                    // changes a rumble before it is set
     .synchronous_texture = pc::SynchronousLoadingTexture,
+    .capture_ui = pc::CaptureUi,
 };
 
 

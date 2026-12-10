@@ -194,7 +194,7 @@ void AppendOptions(X86Context& original, uint8_t* base, uint32_t page, bool paus
     for (uint32_t i = 0; i < added_count; ++i)
         if (!AppendAction(original, base, page, first_pc_id + i, pc_labels[i])) return;
     static std::atomic<unsigned> reports{0};
-    if (reports.load(std::memory_order_relaxed) < 8 && reports.fetch_add(1, std::memory_order_relaxed) < 8)
+    if (diag::Enabled && reports.load(std::memory_order_relaxed) < 8 && reports.fetch_add(1, std::memory_order_relaxed) < 8)
         LOGR("MENU native_pc_options parent=%02X rows_added=%u", pause ? 0x39 : 0x12, added_count);
 }
 

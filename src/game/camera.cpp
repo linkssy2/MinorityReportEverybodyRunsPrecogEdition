@@ -150,7 +150,7 @@ struct LookRestore {
 thread_local LookRestore restore;
 bool TraceEnabled() {
     static const bool enabled = [] {
-        const char* value = std::getenv("MR_CAMERA_TRACE");
+        const char* value = diag::Environment("MR_CAMERA_TRACE");
         return value && std::strcmp(value, "1") == 0;
     }();
     return enabled;

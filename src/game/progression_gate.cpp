@@ -99,7 +99,7 @@ void Open(const X86Context& outer,uint8_t* base,uint32_t top,uint32_t handle,uin
 struct Trace {
     uint32_t handle,pointer;const char* phase="profile";
     ~Trace(){
-        static const bool enabled=[] {const char* s=std::getenv("MR_PROGRESSION_TRACE");return s&&!std::strcmp(s,"1");}();
+        static const bool enabled=[] {const char* s=diag::Environment("MR_PROGRESSION_TRACE");return s&&!std::strcmp(s,"1");}();
         static std::atomic<unsigned> rows=0;
         if(enabled&&rows.fetch_add(1,std::memory_order_relaxed)<32)
             LOGR("PROGRESSION phase=gate_reentry trigger=%08X object=%08X result=%s",handle,pointer,phase);

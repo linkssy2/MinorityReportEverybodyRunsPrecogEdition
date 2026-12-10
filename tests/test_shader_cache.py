@@ -187,6 +187,16 @@ class ShaderCacheTests(unittest.TestCase):
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)
             self.assertEqual(blocked.read_bytes(),b'preserve')
             print('PASS whole-session shader capture on disk hits and blocked-path fallback')
+            # Compile capture out, then prove cold/warm bytecode caching survives.
+            result=subprocess.run([compiler,'-std=c++20','-DNDEBUG','-DXBE_QUIET_RELEASE','-O2','-fuse-ld=lld',str(cpp),'-ld3dcompiler','-lbcrypt','-o',str(exe)],capture_output=True,text=True,timeout=90)
+            self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+            disabled=folder/'release-capture'
+            env=dict(quiet_env,XBE_SHADER_CAPTURE_DIR=str(disabled))
+            for mode in ('cold','warm'):
+                result=subprocess.run([str(exe),mode,str(folder/'release')],env=env,capture_output=True,text=True,timeout=45)
+                self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+                print('release: '+result.stdout.strip())
+            self.assertFalse(disabled.exists())
 
 
 if __name__ == '__main__':

@@ -223,8 +223,8 @@ int main() {
         auto context=HookContext();const auto cpu=context;const auto memory=guest;
         MinorityPcActions(context,guest.data());
         CHECK(!std::memcmp(&context,&cpu,sizeof(cpu))&&guest==memory);
-        CHECK(reload_reports==std::min(i,64u));
-        MinorityPcActions(context,guest.data());CHECK(reload_reports==std::min(i,64u));
+        CHECK(reload_reports==(diag::Enabled?std::min(i,64u):0u));
+        MinorityPcActions(context,guest.data());CHECK(reload_reports==(diag::Enabled?std::min(i,64u):0u));
     }
     std::puts("PASS fresh R collector diagnostics: normal log capped64, no repeated publication log, unchanged CPU/guest state");
     std::puts("PASS actual native50060 edges/4FF20 queries/4FE90 consumption/50860 four presets: jump/crouch/block-grab/attack/weapon, held/tap/release, toggle coalescing, masks, epoch/focus, one coherent snapshot, ownership, CPU/memory preservation, omitted-hook negative control; original57100/57150 firearm input works without shoulder hooks");
