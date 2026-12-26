@@ -1,12 +1,12 @@
 Minority Report Everybody Runs: Precog Edition — maintained source snapshot
 
 Includes project C++ hooks/runtime integration, local Xbox-XBERecomp SDK, tests,
-build/preparation scripts, launcher C#/XAML, Linux wrapper and launcher artwork.
+build/preparation scripts, launcher C#/XAML, Linux Vulkan port and launcher artwork.
 No original ISO/XBE/disc files, saves, installed texture pack, generated game C++,
 derived private headers, build binaries, caches, logs or credentials are included.
 
 This source snapshot is not a standalone playable package. Use the Windows or
-experimental Linux-Proton tar.gz to play.
+native Linux AppImage to play.
 
 For development, supply your supported original assets locally in assets/ and
 retain your separately owned restoration artwork/catalog under art/hd-restoration.
@@ -20,4 +20,4 @@ Dependencies may need network access on a clean build machine. This source ZIP
 has been inventoried and checksum-verified, not rebuilt on a clean machine.
 
 Windows startup was verified after moving the complete playable folder.
-Linux uses the Windows game through Proton and remains untested on Linux.
+Linux builds use the separate Vulkan runtime described in linux/README.md.

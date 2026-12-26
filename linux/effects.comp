@@ -1,0 +1,40 @@
+#version 450
+#extension GL_EXT_samplerless_texture_functions : require
+layout(local_size_x=8,local_size_y=8) in;
+layout(binding=1) uniform texture2D scene;
+layout(push_constant) uniform Params { int reversed; int radius; };
+#ifdef crop
+layout(binding=6,r32f) writeonly uniform image2D outputImage;
+#else
+layout(binding=2) uniform texture2D other;
+layout(binding=6,rgba8) writeonly uniform image2D outputImage;
+#endif
+#ifdef composite
+layout(binding=3) uniform texture2D depth;
+#endif
+#ifdef outline
+bool changed(ivec2 q) {
+    q=clamp(q,ivec2(0),textureSize(scene,0)-1);
+    return any(greaterThan(abs(texelFetch(scene,q,0).rgb-texelFetch(other,q,0).rgb),vec3(0.003)));
+}
+#endif
+void main(){
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    if(any(greaterThanEqual(p,textureSize(scene,0)))) return;
+    vec4 c=texelFetch(scene,p,0);
+#ifdef crop
+    imageStore(outputImage,p,vec4(reversed!=0 ? 1.0-c.r : c.r));
+#else
+#ifdef composite
+    if(texelFetch(depth,p,0).r<0.999999) c.rgb*=clamp(texelFetch(other,p,0).r,0.0,1.0);
+#else
+    if(!changed(p)) {
+        for(int i=0;i<8;i++){
+            ivec2 d=ivec2(round(vec2(cos(float(i)*0.785398),sin(float(i)*0.785398))*float(radius)));
+            if(changed(p+d)){ c.rgb=mix(c.rgb,vec3(1.0,0.12,0.10),0.55); break; }
+        }
+    }
+#endif
+    imageStore(outputImage,p,c);
+#endif
+}

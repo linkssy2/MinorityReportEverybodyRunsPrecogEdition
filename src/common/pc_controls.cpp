@@ -1,7 +1,11 @@
 #include "fist_icon.h"
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#else
+#include "sdl_input.h"
+#endif
 #include "pc_controls.h"
 #include "menu_skin.h"
 #include "input_symbols.h"
@@ -150,6 +154,7 @@ void Clear() {
     last_frame = Clock::now();
 }
 void UpdateCursor() {
+#ifdef _WIN32
     if (PointerCaptured() && window && !IsIconic(window)) {
         RECT r{};
         if (GetClientRect(window, &r) && r.right > r.left && r.bottom > r.top) {
@@ -161,6 +166,11 @@ void UpdateCursor() {
         ClipCursor(nullptr);
         SetCursor(MenuCursorOwned() ? nullptr : LoadCursorW(nullptr, IDC_ARROW));
     }
+#else
+    if (!window) return;
+    SDL_SetWindowRelativeMouseMode(window,PointerCaptured());
+    if (PointerCaptured() || MenuCursorOwned()) SDL_HideCursor(); else SDL_ShowCursor();
+#endif
 }
 void CloseSettings() {
     overlay = false; rebind = -1; Clear(); ClearPointer();
@@ -211,9 +221,13 @@ std::string KeyName(int key) {
     if (key == VK_RIGHT) return "Right";
     if (key == VK_UP) return "Up";
     if (key == VK_DOWN) return "Down";
+#ifdef _WIN32
     char text[80]{};
     GetKeyNameTextA(LONG(MapVirtualKeyW(UINT(key), MAPVK_VK_TO_VSC) << 16), text, sizeof(text));
     return *text ? text : std::to_string(key);
+#else
+    return BindingName(key);
+#endif
 }
 std::string PromptKeyName(int key) {
     switch (key) {
@@ -249,10 +263,19 @@ bool Persist() {
         t.insert_or_assign("fps_cap", int64_t(draft.fps_cap));
         t.insert_or_assign("vsync", draft.vsync);
         t.insert_or_assign("anisotropic_filtering", int64_t(draft.aniso));
+#ifdef _WIN32
         t.insert_or_assign("msaa_samples", int64_t(draft.msaa_samples));
         t.insert_or_assign("ambient_occlusion", draft.ambient_occlusion);
+#else
+        t.insert_or_assign("ambient_occlusion", draft.ambient_occlusion);
+        t.insert_or_assign("msaa", int64_t(draft.msaa_samples));
+#endif
         t.insert_or_assign("lens_flare", draft.lens_flare);
+#ifdef _WIN32
         t.insert_or_assign("aspect_ratio", int64_t(draft.aspect_ratio));
+#else
+        t.insert_or_assign("aspect_ratio", draft.aspect_ratio);
+#endif
         t.insert_or_assign("brightness", int64_t(draft.brightness));
         t.insert_or_assign("hud_scale", int64_t(draft.hud_scale));
         t.insert_or_assign("hud_safe_area", int64_t(draft.hud_safe_area));
@@ -277,15 +300,23 @@ bool Persist() {
         if (!out) throw std::runtime_error("Settings write failed");
         out.close();
         if (!out) throw std::runtime_error("Settings close failed");
+#ifdef _WIN32
         if (!MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
             throw std::runtime_error("Settings replacement failed");
+#else
+        std::filesystem::rename(temporary,path);
+#endif
         const auto previous = app::Get();
         app::Get() = draft;
         gameplay_fov_percent.store(uint32_t(draft_fov_percent));
         if (previous.display_mode != draft.display_mode || previous.width != draft.width || previous.height != draft.height)
             app::ApplyDisplay();
         lens_flare.store(draft.lens_flare);
+#ifdef _WIN32
         if (page == SettingsPage::Audio) { audio_saved = audio_draft; audio_override = true; app::Get().sound_output = draft.sound_output; audio::RequestOutput(draft.sound_output); }
+#else
+        if (page == SettingsPage::Audio) { audio_saved = audio_draft; audio_override = true; }
+#endif
         status = "Saved. Settings apply now.";
         return true;
     } catch (const std::exception& e) {
@@ -477,9 +508,15 @@ void Window(void* hwnd) {
         // Lazy GetTexDataAsRGBA32 converts alpha after Build and discards custom colors.
         if (!atlas->Build()) LOGE("PC menu atlas build failed");
     }
+#ifdef _WIN32
     RAWINPUTDEVICE mouse{0x01, 0x02, 0, window};
     raw_mouse = RegisterRawInputDevices(&mouse, 1, sizeof(mouse)) != FALSE;
     if (!raw_mouse) LOGE("PC mouse registration failed: %lu", GetLastError());
+#else
+    raw_mouse = true;
+    cursorEvent = SDL_RegisterEvents(1);
+    activeWindow = SDL_GetKeyboardFocus();
+#endif
     focused = GetForegroundWindow() == window;
     Clear(); UpdateCursor();
 }
@@ -506,7 +543,9 @@ bool Message(void*, uint32_t msg, uintptr_t wp, intptr_t lp, intptr_t* result) {
         }
     }
     if (msg == kUpdateCursor || msg == WM_MOVE || msg == WM_SIZE) UpdateCursor();
+#ifdef _WIN32
     if (msg == WM_SETCURSOR && (PointerCaptured() || MenuCursorOwned()) && LOWORD(lp) == HTCLIENT) { SetCursor(nullptr); *result = TRUE; return true; }
+#endif
     if (NativePointer() && (msg == WM_MOUSEMOVE || msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN)) {
         const int x = int(short(LOWORD(lp))), y = int(short(HIWORD(lp)));
         RECT client{};
@@ -656,15 +695,22 @@ bool Message(void*, uint32_t msg, uintptr_t wp, intptr_t lp, intptr_t* result) {
         }
     }
     if (msg == WM_INPUT && PointerCaptured() && raw_mouse) {
+#ifdef _WIN32
         RAWINPUT raw{}; UINT size = sizeof(raw);
         const UINT read = GetRawInputData(reinterpret_cast<HRAWINPUT>(lp), RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER));
         if (read != UINT(-1) && read >= sizeof(RAWINPUTHEADER) + sizeof(RAWMOUSE) && raw.header.dwType == RIM_TYPEMOUSE &&
             !(raw.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE)) {
+            const auto dx=raw.data.mouse.lLastX,dy=raw.data.mouse.lLastY;
+#else
+        const auto& motion=*reinterpret_cast<const SDL_MouseMotionEvent*>(lp);
+        const int dx=int(motion.xrel),dy=int(motion.yrel);
+        {
+#endif
             if (wheel_held) {
-                wheel_x=std::clamp(wheel_x+float(raw.data.mouse.lLastX),-500.f,500.f);
-                wheel_y=std::clamp(wheel_y+float(raw.data.mouse.lLastY),-500.f,500.f);
-            } else state.Mouse(raw.data.mouse.lLastX, raw.data.mouse.lLastY);
-            if (raw.data.mouse.lLastX || raw.data.mouse.lLastY) { controller_prompts.store(false); mouse_prompts = true; }
+                wheel_x=std::clamp(wheel_x+float(dx),-500.f,500.f);
+                wheel_y=std::clamp(wheel_y+float(dy),-500.f,500.f);
+            } else state.Mouse(dx, dy);
+            if (dx || dy) { controller_prompts.store(false); mouse_prompts = true; }
         }
     }
     return false;
@@ -785,7 +831,11 @@ bool QuitToDesktop(uint32_t owner, uint32_t descriptor) {
         !owner || !descriptor || menu_owner != owner || menu_descriptor != descriptor || GetForegroundWindow() != window) return false;
     // Use the normal window close path so the runtime flushes its log and shuts down.
     if (PostMessageW(window, WM_CLOSE, 0, 0)) return true;
+#ifdef _WIN32
     LOGR("MENU quit_to_desktop post_failed=%lu", GetLastError());
+#else
+    LOGR("MENU quit_to_desktop failed");
+#endif
     return false;
 }
 bool ConsumePauseEscape(uint32_t owner) {
@@ -936,7 +986,9 @@ void ControlsPage() {
         if (ImGui::Checkbox("Invert jetpack mouse Y", &invert_jetpack_mouse)) Clear();
         ImGui::TextDisabled("Off: mouse up flies up. Controller flight inversion is in Game settings.");
         ImGui::TextDisabled("Bindings apply to keyboard and mouse.");
+#ifdef _WIN32
         if (!raw_mouse) ImGui::TextWrapped("Mouse input unavailable: Windows Raw Input registration failed.");
+#endif
         if (rebind >= 0) ImGui::TextWrapped("Press a key, mouse button or wheel direction. Escape cancels; Delete clears. F1, F3 and F10 are reserved.");
         if (ImGui::BeginTable("bindings", 3)) {
             ImGui::TableSetupColumn("Action"); ImGui::TableSetupColumn("Primary"); ImGui::TableSetupColumn("Alternate"); ImGui::TableHeadersRow();
@@ -986,9 +1038,19 @@ void GraphicsPage() {
         if (ImGui::Combo("##Resolution", &resolution, "Desktop\0Original 640 x 480\0HD 1280 x 720\0Full HD 1920 x 1080\0QHD 2560 x 1440\0UHD 3840 x 2160\0" "1920 x 1200\0" "2560 x 1080\0" "3440 x 1440\0" "5120 x 1440\0")) {
             draft.width = widths[resolution]; draft.height = heights[resolution];
         }
+#ifdef _WIN32
         int aspect = int(draft.aspect_ratio), menus = int(draft.menu_aspect);
+#else
+        const std::string shapes[]={"auto","4:3","16:9","16:10","21:9","32:9"};
+        int aspect=int(std::find(std::begin(shapes),std::end(shapes),draft.aspect_ratio)-shapes);
+        int menus=int(draft.menu_aspect);
+#endif
         row("ASPECT RATIO");
+#ifdef _WIN32
         if (ImGui::Combo("##Aspect", &aspect, "Auto\0" "4:3\0" "16:9\0" "16:10\0" "21:9\0" "32:9\0")) draft.aspect_ratio = uint32_t(aspect);
+#else
+        if (ImGui::Combo("##Aspect", &aspect, "Auto\0" "4:3\0" "16:9\0" "16:10\0" "21:9\0" "32:9\0")) draft.aspect_ratio = shapes[aspect];
+#endif
         slider("BRIGHTNESS", "##Brightness", draft.brightness, 50, 150);
         row("MENU FORMAT");
         if (ImGui::Combo("##Menu aspect", &menus, "Original 4:3\0Widescreen 16:9\0Match game\0")) draft.menu_aspect = uint32_t(menus);
@@ -1017,9 +1079,16 @@ void GraphicsPage() {
         row("LENS FLARE"); ImGui::Checkbox("##Lens flare", &draft.lens_flare);
         row("GAMEPLAY FOV");
         ImGui::SliderInt("##Gameplay FOV (%)", &draft_fov_percent, 80, 125, "%d%%", ImGuiSliderFlags_AlwaysClamp);
+#ifdef _WIN32
         row("HD MENUS"); ImGui::Checkbox("##HD menus", &draft.hd_menus);
         row("HD ARTWORK PACK"); ImGui::Checkbox("##HD artwork", &draft.hd_artwork);
+#endif
         ImGui::BeginDisabled(!hd_textures_installed);
+#ifndef _WIN32
+        row("HD MENUS");
+        bool menus_enabled = hd_textures_installed && draft.hd_menus;
+        if (ImGui::Checkbox("##HD menus", &menus_enabled)) draft.hd_menus = menus_enabled;
+#endif
         row("HD TEXTURE PACK");
         bool hd_enabled = hd_textures_installed && draft.custom_textures;
         if (ImGui::Checkbox("##HD textures", &hd_enabled)) draft.custom_textures = hd_enabled;
@@ -1059,19 +1128,28 @@ void GraphicsPage() {
             ImGui::Dummy({0,18});
         } else if (section == 1) {
         ImGui::TextWrapped("FOV 100%% is the original view. Render scale above 100%% supersamples.");
+#ifdef _WIN32
         const uint32_t active_samples = gpu::MsaaSamples();
         const auto active_aa = active_samples > 1 ? std::to_string(active_samples) + "x" : "Off";
         ImGui::TextWrapped("Persistent physics: immediate, until level end. Active MSAA: %s", active_aa.c_str());
         ImGui::TextWrapped("Save settings to apply now. HD textures require the separate pack; install it through the launcher while the game is closed.");
+#else
+        ImGui::TextWrapped("Restart the game after changing MSAA.");
+        ImGui::TextWrapped("For HD menus and textures, use install-hd with the separate HD pack while the game is closed.");
+#endif
         } else ImGui::TextWrapped("Reticle options affect shoulder-mode free aim. Frame time includes presentation; 60 FPS targets 16.7 ms.");
 }
 void AudioPage() {
     ImGui::TextUnformatted("SPEAKER OUTPUT");
+#ifdef _WIN32
     int output = int(draft.sound_output);
     if (ImGui::Combo("##Speaker output", &output, "Stereo\0" "5.1 surround\0" "7.1 surround\0")) draft.sound_output = uint32_t(output);
     const auto channels = audio::output_channels.load();
     ImGui::Text("Active output: %s", channels == 8 ? "7.1" : channels == 6 ? "5.1" : "Stereo");
     if(audio::output_change_failed.load())ImGui::TextWrapped("Could not switch output. The previous output is still active.");
+#else
+    ImGui::TextUnformatted("Stereo");
+#endif
     ImGui::Spacing();
     const char* labels[] = {"SFX volume", "Music volume", "Voice volume"};
     for (int i=0;i<3;++i) ImGui::SliderInt(labels[i], &audio_draft.volume[i], 0, 10, "%d / 10", ImGuiSliderFlags_AlwaysClamp);

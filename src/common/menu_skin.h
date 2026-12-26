@@ -8,13 +8,20 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 #include "hd_menu_font.h"
+#ifdef _WIN32
 #include "clean_menu_font.h"
+#endif
 #include "../../generated/private/menu_skin_data.h"
 #include "../../generated/private/precog_title_data.h"
 
 // Original bitmap glyphs/art share the host atlas. Rebuilds refill every custom
 // rectangle before the existing renderer uploads it; no guest texture ownership.
 namespace menu_skin {
+#ifdef _WIN32
+inline constexpr int kGlyphScale = menu_clean::scale;
+#else
+inline constexpr int kGlyphScale = 1;
+#endif
 inline bool hd_enabled = false;
 inline std::filesystem::path active_hud_pack;
 inline constexpr char kFontName[] = "Minority Report Eurostile";
@@ -82,7 +89,7 @@ inline std::vector<ImU32> DecodeWeapon(const uint8_t* data, int format) {
 }
 
 inline bool IsFont(const ImFont* font) {
-    return font && font->ConfigData && std::strcmp(font->ConfigData->Name, kFontName) == 0;
+    return font && std::strcmp(font->GetDebugName(), kFontName) == 0;
 }
 
 inline bool Build(ImFontAtlas* atlas) {
@@ -91,10 +98,12 @@ inline bool Build(ImFontAtlas* atlas) {
     unsigned char* rgba = nullptr;
     atlas->GetTexDataAsRGBA32(&rgba, nullptr, nullptr);
     auto font = DecodeDxt1(data::font_dxt1, data::font_width, data::font_height);
+#ifdef _WIN32
     if (hd_enabled) {
         auto high = menu_clean::Pixels();
         font.resize(high.size()/4); std::memcpy(font.data(),high.data(),high.size());
     }
+#endif
     const auto arrow = DecodeDxt1(data::arrow_dxt1, data::arrow_width, data::arrow_height);
     const auto strip = DecodeDxt1(data::strip_dxt1, data::strip_width, data::strip_height);
     const auto slider = DecodeDxt1(data::slider_dxt1, data::slider_width, data::slider_height);
@@ -109,7 +118,7 @@ inline bool Build(ImFontAtlas* atlas) {
         const ImU32* source = nullptr; int pitch = 0, height = 0, sx = 0, sy = 0;
         if (rect.GlyphID >= 31 && rect.GlyphID <= 126) {
             const auto& glyph = data::glyphs[rect.GlyphID - 31];
-            const int factor = hd_enabled ? menu_clean::scale : 1;
+            const int factor = hd_enabled ? kGlyphScale : 1;
             pitch = data::font_width*factor; height = data::font_height*factor; source = font.data(); sx = glyph.x*factor; sy = glyph.y*factor;
         } else if (rect.GlyphID == kArrow) { source = arrow.data(); pitch = data::arrow_width; height = data::arrow_height; }
         else if (rect.GlyphID == kStrip) { source = strip.data(); pitch = data::strip_width; height = data::strip_height; }
@@ -146,7 +155,11 @@ inline bool Build(ImFontAtlas* atlas) {
 
 // Call before the first atlas upload (pc::Window), keeping the normal font first.
 inline ImFont* Initialize(ImFontAtlas* atlas, bool hd = false, const std::filesystem::path& hud_pack = {}) {
+#ifdef _WIN32
     for (const auto& config : atlas->ConfigData)
+#else
+    for (const auto& config : atlas->Sources)
+#endif
         if (std::strcmp(config.Name, kFontName) == 0) return config.DstFont;
     hd_enabled = hd;
     active_hud_pack = hud_pack;
@@ -160,7 +173,7 @@ inline ImFont* Initialize(ImFontAtlas* atlas, bool hd = false, const std::filesy
     auto* font = atlas->AddFontDefault(&config);
     font->FallbackChar = '?';
     for (const auto& glyph : data::glyphs)
-        atlas->AddCustomRectFontGlyph(font, ImWchar(glyph.code), glyph.width * (hd ? menu_clean::scale : 1) + 2, glyph.height * (hd ? menu_clean::scale : 1) + 2,
+        atlas->AddCustomRectFontGlyph(font, ImWchar(glyph.code), glyph.width * (hd ? kGlyphScale : 1) + 2, glyph.height * (hd ? kGlyphScale : 1) + 2,
                                     float(glyph.advance), ImVec2(float(glyph.offset_x), float(glyph.offset_y)));
     atlas->AddCustomRectFontGlyph(font, kArrow, data::arrow_width + 2, data::arrow_height + 2, float(data::arrow_width));
     atlas->AddCustomRectFontGlyph(font, kStrip, data::strip_width + 2, data::strip_height + 2, float(data::strip_width));
@@ -182,8 +195,8 @@ inline bool Refresh(ImFontAtlas* atlas, bool hd, const std::filesystem::path& hu
         if (!IsFont(rect.Font)) continue;
         if (rect.GlyphID>=31 && rect.GlyphID<=126) {
             const auto& glyph=data::glyphs[rect.GlyphID-31];
-            rect.Width=glyph.width*(hd?menu_clean::scale:1)+2;
-            rect.Height=glyph.height*(hd?menu_clean::scale:1)+2;
+            rect.Width=glyph.width*(hd?kGlyphScale:1)+2;
+            rect.Height=glyph.height*(hd?kGlyphScale:1)+2;
         } else if (rect.GlyphID>=kWeapon && rect.GlyphID<kWeapon+6) {
             rect.Width=rect.Height=(weapon_art[rect.GlyphID-kWeapon].empty()?128:512)+2;
         }

@@ -1,7 +1,7 @@
-"""Package private Windows/Proton snapshots and a separate maintained-source ZIP."""
+"""Package Windows, a verified native Linux AppImage and maintained source."""
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
-import argparse, hashlib, json, stat, zipfile, tarfile, io
+import argparse, hashlib, json, stat, zipfile, shutil
 
 root=Path(__file__).resolve().parents[1]
 portable=root/'playable/Minority Report Everybody Runs - Precog Edition'
@@ -80,6 +80,7 @@ if args.launcher_build:
     readme=readme.replace('Play Precog Edition.exe starts the game directly.', 'Open Precog Edition Launcher.exe and select INSTALL GAME for first setup.\nProgress and shader preparation stay inside the launcher. After success select\nPLAY GAME. Play Precog Edition.exe opens setup when needed, otherwise starts play.')
     readme=readme.replace("The game's installation screen prepares the captured shader catalogue once.", 'The launcher installation prepares the captured shader catalogue once on Windows.')
     (metadata/'README.txt').write_text(readme,encoding='utf-8')
+readme=readme.replace('Nothing is published\nyet. Future updates','Compatible updates')
 upgrade_notice=(root/'docs/UPDATING.txt').read_text(encoding='utf-8')
 (metadata/'README.txt').write_text(upgrade_notice+'\n\n'+readme,encoding='utf-8')
 runtime['GameData/README.txt']=metadata/'README.txt'
@@ -101,16 +102,16 @@ for row in ledger['files']:
     row.update(bytes=path.stat().st_size,sha256=digest(path))
 (metadata/'release-manifest.json').write_text(json.dumps(ledger,indent=2)+'\n')
 runtime['release-manifest.json']=metadata/'release-manifest.json'
-linux=dict(runtime)
-linux['Play Precog Edition.sh']=root/'launcher/linux/Play Precog Edition.sh'
-linux['GameData/linux/launch.py']=root/'launcher/linux/launch.py'
-linux['GameData/linux/update.py']=root/'launcher/linux/update.py'
-for path in (root/'launcher/linux').glob('*.py'):linux['GameData/linux/'+path.name]=path
-linux.pop('README-LINUX.txt',None)
-linux['GameData/linux/README.txt']=root/'launcher/linux/README-LINUX.txt'
+native=root/'out/native-linux/Precog-Edition-Linux-x86_64.AppImage'
+with native.open('rb') as stream:
+    header=stream.read(20)
+if header[:5]!=b'\x7fELF\x02' or header[8:11]!=b'AI\x02' or header[18:20]!=b'\x3e\x00':
+    raise ValueError('Expected the native x86-64 type 2 AppImage')
+if native.with_suffix('.AppImage.sha256').read_text().split()[0]!=digest(native):
+    raise ValueError('Native AppImage differs from the verified build')
 runtime={name:path for name,path in runtime.items() if name not in {'Play Precog Edition.sh','README-LINUX.txt'} and not name.startswith('GameData/linux/')}
 # Each platform has its own update baseline; a Windows update must not add Linux files.
-for flavor,files in [('Windows-x64',runtime),('Linux-Proton',linux)]:
+for flavor,files in [('Windows-x64',runtime)]:
     platform_ledger=dict(ledger)
     managed={row['path'] for row in ledger['files']}|{name for name in files if name.startswith(('tools/','GameData/linux/','GameData/shader-sources/','GameData/pipeline-recipes/','GameData/licenses/'))}|{'GameData/d3dcompiler_47.dll','recomplauncher.json'}
     platform_ledger['files']=[dict(path=name,bytes=path.stat().st_size,sha256=digest(path)) for name,path in sorted(files.items()) if name in managed]
@@ -120,10 +121,12 @@ for flavor,files in [('Windows-x64',runtime),('Linux-Proton',linux)]:
 assert not any(name.endswith('.sh') or 'linux' in name.lower() for name in runtime)
 source={}
 source['docs/UPDATING.txt']=root/'docs/UPDATING.txt'
+source['docs/RELEASE-0.1.3.md']=root/'docs/RELEASE-0.1.3.md'
+
 source['docs/RECOMPLAUNCHER.md']=root/'docs/RECOMPLAUNCHER.md'
 source['docs/PIPELINE-PREWARMING.md']=root/'docs/PIPELINE-PREWARMING.md'
-suffixes={'.py','.cpp','.h','.hpp','.inl','.inc','.def','.ps1','.bat','.cmake','.toml','.json','.md','.txt','.yml','.yaml','.hlsl','.c','.sh','.xaml','.manifest','.in','.s','.rc','.cs','.natvis'}
-for directory in ['src','config','scripts','tools','tests','sdk','launcher']:
+suffixes={'.py','.cpp','.h','.hpp','.inl','.inc','.def','.ps1','.bat','.cmake','.toml','.json','.md','.txt','.yml','.yaml','.hlsl','.comp','.c','.sh','.xaml','.manifest','.in','.s','.rc','.cs','.natvis'}
+for directory in ['src','config','scripts','tools','tests','sdk','launcher','linux']:
     for path in (root/directory).rglob('*'):
         relative=path.relative_to(root)
         if path.is_symlink():raise RuntimeError('Linked source: '+str(path))
@@ -139,12 +142,12 @@ for name in ['graphics-settings.png','shoulder-camera.jpg','hd-textures.jpg']:
 source_note='''Minority Report Everybody Runs: Precog Edition — maintained source snapshot
 
 Includes project C++ hooks/runtime integration, local Xbox-XBERecomp SDK, tests,
-build/preparation scripts, launcher C#/XAML, Linux wrapper and launcher artwork.
+build/preparation scripts, launcher C#/XAML, Linux Vulkan port and launcher artwork.
 No original ISO/XBE/disc files, saves, installed texture pack, generated game C++,
 derived private headers, build binaries, caches, logs or credentials are included.
 
 This source snapshot is not a standalone playable package. Use the Windows or
-experimental Linux-Proton tar.gz to play.
+native Linux AppImage to play.
 
 For development, supply your supported original assets locally in assets/ and
 retain your separately owned restoration artwork/catalog under art/hd-restoration.
@@ -158,14 +161,14 @@ Dependencies may need network access on a clean build machine. This source ZIP
 has been inventoried and checksum-verified, not rebuilt on a clean machine.
 
 Windows startup was verified after moving the complete playable folder.
-Linux uses the Windows game through Proton and remains untested on Linux.
+Linux builds use the separate Vulkan runtime described in linux/README.md.
 '''.encode()
 assert not any(name.startswith(('generated/','assets/','analysis/','out/','playable/')) or name.endswith(('.xbe','.iso','.dll','.exe','.pdb','.dds')) for name in source)
-all_paths=set(runtime.values())|set(linux.values())|set(source.values())|set(hd.values())
-if args.fresh_install:all_paths=set(runtime.values())|set(linux.values())|set(source.values())
+all_paths=set(runtime.values())|{native}|set(source.values())|set(hd.values())
+if args.fresh_install:all_paths=set(runtime.values())|{native}|set(source.values())
 snapshot={path:(path.stat().st_size,path.stat().st_mtime_ns,digest(path)) for path in all_paths}
 def archive(flavor,files,extra=None):
-    if flavor=='Linux-Proton':return linux_tar(files,extra)
+
     target=output/(tag+'-'+flavor+'.zip')
     if target.exists():raise RuntimeError('Archive already exists: '+str(target))
     prefix='' if flavor=='HD-Textures' else 'Minority Report Everybody Runs - Precog Edition'+(' - Source' if flavor=='Source' else '')
@@ -192,7 +195,7 @@ def archive(flavor,files,extra=None):
             name=member('README-SOURCE.txt' if flavor=='Source' else 'README-PACKAGE.txt' if flavor=='HD-Textures' else 'GameData/README-PACKAGE.txt');zip.writestr(name,extra)
             records.append(dict(path=name,bytes=len(extra),sha256=hashlib.sha256(extra).hexdigest()))
         sums=''.join(row['sha256']+'  '+(row['path'][len(prefix)+1:] if prefix else row['path'])+'\n' for row in records).encode()
-        name=member('GameData/SHA256SUMS.txt' if flavor in {'Windows-x64','Linux-Proton'} else 'SHA256SUMS.txt');zip.writestr(name,sums)
+        name=member('GameData/SHA256SUMS.txt' if flavor in {'Windows-x64',} else 'SHA256SUMS.txt');zip.writestr(name,sums)
         records.append(dict(path=name,bytes=len(sums),sha256=hashlib.sha256(sums).hexdigest()))
     print(flavor+': verifying every archived member',flush=True)
     with zipfile.ZipFile(target) as zip:
@@ -200,7 +203,7 @@ def archive(flavor,files,extra=None):
         for row in records:
             with zip.open(row['path']) as stream:sha=hashlib.file_digest(stream,'sha256').hexdigest()
             assert sha==row['sha256'],row['path']
-        if flavor=='Linux-Proton':assert (zip.getinfo(prefix+'/Play Precog Edition.sh').external_attr>>16)&0o111
+
     checksum=digest(target)
     target.with_suffix('.zip.sha256').write_text(checksum+'  '+target.name+'\n')
     report=dict(archive=target.name,bytes=target.stat().st_size,sha256=checksum,verified_members=len(records),all_member_hashes_and_zip_crc_passed=True,linux_live_tested=False,files=records)
@@ -208,47 +211,23 @@ def archive(flavor,files,extra=None):
     print(f'PASS {flavor}: {target.stat().st_size:,} bytes, {len(records)} verified members',flush=True)
     return {key:value for key,value in report.items() if key!='files'}
 
-def linux_tar(files,extra):
-    target=output/(tag+'-Linux-Proton.tar.gz')
-    if target.exists():raise RuntimeError('Archive already exists: '+str(target))
-    prefix='Minority Report Everybody Runs - Precog Edition/'
-    records=[]
-    with target.open('xb') as raw,tarfile.open(fileobj=raw,mode='w:gz',compresslevel=6) as tar:
-        for name,path in sorted(files.items()):
-            info=tar.gettarinfo(str(path),arcname=prefix+name)
-            if not info.isfile():raise ValueError('Non-file archive member: '+name)
-            info.uid=info.gid=0;info.uname=info.gname=''
-            info.mode=0o755 if name.endswith('.sh') else 0o644
-            if name=='GameData/MinorityReport.dll':info.mtime=max(info.mtime,files['GameData/MinorityReport.exe'].stat().st_mtime+4)
-            with path.open('rb') as stream:tar.addfile(info,stream)
-            records.append(dict(path=prefix+name,bytes=snapshot[path][0],sha256=snapshot[path][2]))
-        def add_text(name,data):
-            info=tarfile.TarInfo(prefix+name);info.size=len(data);info.mode=0o644
-            tar.addfile(info,io.BytesIO(data))
-            records.append(dict(path=prefix+name,bytes=len(data),sha256=hashlib.sha256(data).hexdigest()))
-        if extra:add_text('GameData/README-PACKAGE.txt',extra)
-        sums=''.join(row['sha256']+'  '+row['path'][len(prefix):]+'\n' for row in records).encode()
-        add_text('GameData/SHA256SUMS.txt',sums)
-    with tarfile.open(target,'r:gz') as tar:
-        members=tar.getmembers()
-        assert len(members)==len({m.name for m in members})==len(records)
-        for row in records:
-            member=tar.getmember(row['path']);assert member.isfile() and member.size==row['bytes']
-            with tar.extractfile(member) as stream:assert hashlib.file_digest(stream,'sha256').hexdigest()==row['sha256']
-        assert tar.getmember(prefix+'Play Precog Edition.sh').mode==0o755
+def linux_image():
+    target=output/native.name
+    with native.open('rb') as src,target.open('xb') as dst:
+        shutil.copyfileobj(src,dst)
     checksum=digest(target)
-    (output/(target.name+'.sha256')).write_text(checksum+'  '+target.name+'\n')
-    report=dict(archive=target.name,bytes=target.stat().st_size,sha256=checksum,verified_members=len(records),all_member_hashes_and_tar_readback_passed=True,linux_live_tested=False,files=records)
-    (output/(tag+'-Linux-Proton.verification.json')).write_text(json.dumps(report,indent=2)+'\n')
-    print(f'PASS Linux-Proton tar.gz: {target.stat().st_size:,} bytes, {len(records)} verified members',flush=True)
-    return {key:value for key,value in report.items() if key!='files'}
+    if checksum!=snapshot[native][2]:raise ValueError('Linux copy failed verification')
+    target.with_suffix('.AppImage.sha256').write_text(checksum+'  '+target.name+'\n')
+    report=dict(archive=target.name,bytes=target.stat().st_size,sha256=checksum,native_linux=True)
+    target.with_suffix('.verification.json').write_text(json.dumps(report,indent=2)+'\n')
+    return report
 build_note=b'''This build contains no HD texture replacements. Install the separate
 HD-Textures ZIP through Precog Edition Launcher > Options > Install HD Textures.
 The HD ZIP includes the rebuilt menu font and the current restoration work.
 Without it, the game uses its original textures and font. Restoration remains
 in progress. Any older bundled-pack description refers to the local development
 installation, not this split archive. Original assets remain in top-level assets/.
-Nothing has been published. Linux/Proton live execution remains unverified.
+Nothing has been published.
 '''
 if args.fresh_install:
     build_note=b'''Fresh installation: no original game assets, saves, personal settings,
@@ -259,11 +238,6 @@ On Windows select INSTALL GAME in the launcher. Setup and shader progress stay
 inside the launcher; after successful setup the button changes to PLAY GAME.
 If assets is empty, INSTALL GAME opens an ISO picker and copies the selected ISO.
 Install the separate optional HD ZIP through launcher Options > Install HD Textures.
-The in-game HD texture checkbox is disabled until a pack is installed.
-Nothing is published. Linux/Proton live execution remains unverified.
-On Linux run Play Precog Edition.sh. Its native Python/Tk setup window handles
-ISO selection, copying and shader preparation before enabling PLAY GAME.
-Steam/Proton is required for the game and shader compiler, not the setup window.
 Graphics changes apply when Save Settings is selected, without restarting.
 '''
 hd_note=b'''Install this ZIP through Precog Edition Launcher > Options > Install HD
@@ -272,7 +246,7 @@ checksums; no game executables or original assets. Includes the rebuilt menu fon
 This is the current work-in-progress pack, not a claim that every texture is HD.
 '''
 with ThreadPoolExecutor(max_workers=3) as pool:
-    jobs=[pool.submit(archive,'Windows-x64',runtime,build_note),pool.submit(archive,'Linux-Proton',linux,build_note),pool.submit(archive,'Source',source,source_note)]
+    jobs=[pool.submit(archive,'Windows-x64',runtime,build_note),pool.submit(linux_image),pool.submit(archive,'Source',source,source_note)]
     if not args.fresh_install:jobs.append(pool.submit(archive,'HD-Textures',hd,hd_note))
     reports=[job.result() for job in jobs]
 for path,(size,mtime,sha) in snapshot.items():

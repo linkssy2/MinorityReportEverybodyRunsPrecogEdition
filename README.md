@@ -40,18 +40,9 @@ Open **Options → Graphics** from the main or pause menu. Start with the defaul
 
 ## Installation
 
-**Updating from 0.1.1 to 0.1.2 requires the full platform download. The old launcher cannot install this update automatically.** Close the game and launcher, then merge the new package into your existing folder. Keep your ISO, saves, settings, HD textures and caches. [Read the upgrade checklist](docs/UPDATING.txt) before updating.
+[Downloads](https://github.com/linkssy2/MinorityReportEverybodyRunsPrecogEdition/releases) · [0.1.3 release notes](docs/RELEASE-0.1.3.md) · [Steam Deck and microSD setup](linux/README.md#steam-deck-and-microsd)
 
-### Choose a package
-
-| Package | Purpose |
-| --- | --- |
-| **Windows-x64 ZIP** | Windows game and launcher. |
-| **Linux-Proton tar.gz** | Experimental native Linux setup window; gameplay and shader compilation use Proton. |
-| **HD-Textures ZIP (three parts)** | Optional artwork replacements; download all three parts and join before installation. |
-| **Source ZIP** | Development files; not a ready-to-play download. |
-
-**[Download Precog Edition 0.1.2](https://github.com/linkssy2/MinorityReportEverybodyRunsPrecogEdition/releases/tag/v0.1.2)** — Windows ZIP, experimental Linux-Proton tar.gz, source ZIP, and optional HD texture pack.
+Choose the Windows-x64 ZIP or the native Linux AppImage. The source ZIP is for developers. The optional [HD pack](https://github.com/linkssy2/MinorityReportEverybodyRunsPrecogEdition/releases/tag/v0.1.0) is a separate download. Existing Windows 0.1.2 players can keep their installation.
 
 ### Windows
 
@@ -78,17 +69,11 @@ Other regions, revisions, and modified executables are not currently supported. 
 
 </details>
 
-### Linux / Proton — experimental
+### Native Linux and Steam Deck
 
-**Version 0.1.0 shader-installation fix:** apply the small [shader compiler repair](docs/STEAM-DECK-SHADER-FIX.md) before installing on Steam Deck/Proton. Your ISO, saves, and HD pack stay in place.
+Allow the AppImage to run as a program. Leave Proton disabled. Select **Install Game → Choose Folder** to use a microSD card or **Install Here** for default storage. Select your supported Xbox ISO and wait for **Play Game**. To use an existing copy, select **Options → Install Location**. See the [Linux guide](linux/README.md) for storage paths and RecompLauncher setup.
 
-1. Extract the **Linux-Proton tar.gz** into a writable folder.
-2. Install Python 3.9 or newer with Tk, Steam, a compatible Proton version, and working Vulkan drivers.
-3. Run `sh "Play Precog Edition.sh"` from the extracted folder.
-4. Select **INSTALL GAME**, choose your supported ISO if prompted, and let shader preparation finish. Use **STEAM / PROTON LOCATION** if automatic detection fails.
-5. Select **PLAY GAME** after setup succeeds.
-
-The setup window is native Python/Tk; **the game is not a native Linux executable**. No root access is required for setup. Linux gameplay, audio, and launcher appearance remain unverified. See [Linux setup and Steam fallback instructions](launcher/linux/README-LINUX.txt).
+Keep legacy Proton installations separate. The old updater cannot convert them to native Linux.
 
 ## Optional HD textures
 
@@ -100,7 +85,9 @@ The HD pack is separate and is not required to play. It includes the current res
 
 **Windows:** close the game, open **Launcher → Options → Install HD Textures**, and choose the HD ZIP. The in-game HD checkbox stays disabled until a pack is installed.
 
-**Linux:** with the game closed, extract the pack's **textures** folder into **GameData**, giving `GameData/textures/replacement`. Back up an existing replacement folder before replacing it.
+**Standalone Linux** — Use **Options → Install HD Textures** and select the first .001 part with all three parts together. [Managed install instructions](linux/README.md#optional-hd-textures).
+
+
 
 ## Controls
 
