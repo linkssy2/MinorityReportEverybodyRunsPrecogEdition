@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -9,7 +10,11 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Web.Script.Serialization;
+
+// Older .NET URI rules turn GitLab’s encoded file path into separate API path segments.
+[assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.5")]
 
 namespace PrecogEdition {
     public sealed class ReleaseFile { public string path; public string sha256; public long bytes; }
@@ -22,12 +27,14 @@ namespace PrecogEdition {
     public sealed class UpdateOffer {
         public string from_version; public string version; public string archive; public string sha256;
         public long bytes; public string manifest_sha256;
-        public string url; public string release_url;
+        public string url; public string release_url; public string mirror;
     }
     public sealed class UpdateRecord { public string path; public bool existed; public string old_hash; public string new_hash; }
     public sealed class UpdateJournal { public List<UpdateRecord> files; }
     public static class ReleaseUpdate {
-        public const string Repository = "linkssy2/MinorityReportEverybodyRunsPrecogEdition";
+        public const string Repository = "https://gitlab.com/linkssy4/minority-report-everybody-runs-precog-edition";
+        const string Feed = "https://gitlab.com/api/v4/projects/90893316/releases?per_page=30";
+        public static bool Managed { get { return Environment.GetEnvironmentVariable("RECOMPLAUNCHER")=="1" || !String.IsNullOrEmpty(Environment.GetEnvironmentVariable("RECOMPLAUNCHER_DATA")); } }
         public const string Product = "MinorityReportPrecogEdition";
         public const string ManifestName = "release-manifest.json";
         const string StageName = ".precog-update";
@@ -71,59 +78,223 @@ namespace PrecogEdition {
                 if(!m.files.Any(f=>f.path==name))throw new InvalidDataException("Incomplete prebuilt release.");
             if(m.files.Single(f=>f.path=="GameData/MinorityReport.exe").sha256!=m.verified_exe_sha256 || m.files.Single(f=>f.path=="GameData/MinorityReport.dll").sha256!=m.verified_dll_sha256)throw new InvalidDataException("Verification does not match the shipped game binaries.");
         }
-        static byte[] Download(string url,long limit) {
-            if(!url.StartsWith("https://api.github.com/repos/"+Repository+"/",StringComparison.Ordinal) && !url.StartsWith("https://github.com/"+Repository+"/releases/download/",StringComparison.Ordinal))throw new InvalidDataException("Unexpected release host.");
+        internal static bool AssetUrl(string url,string version,string name) {
+            return url!=null && Regex.IsMatch(url,@"\A"+Regex.Escape(Repository)+@"/-/raw/[0-9a-f]{40}/v"+Regex.Escape(version+"/"+name)+@"(?:\?inline=false)?\z");
+        }
+        const string GitHub = "https://github.com/linkssy2/MinorityReportEverybodyRunsPrecogEdition";
+        const string GitHubFeed = "https://api.github.com/repos/linkssy2/MinorityReportEverybodyRunsPrecogEdition/releases?per_page=30";
+        const string ProjectApi = "https://gitlab.com/api/v4/projects/90893316";
+        static readonly Dictionary<bool,DateTimeOffset> Retry = new Dictionary<bool,DateTimeOffset>();
+        static bool AssetUrl(string url,string version,string name,bool hub) {
+            return hub ? url==GitHub+"/releases/download/v"+version+"/"+name : AssetUrl(url,version,name);
+        }
+        static HttpWebResponse Open(string url,string method="GET") {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-            var request=(HttpWebRequest)WebRequest.Create(url);request.UserAgent="PrecogEditionLauncher/0.1.0";request.Timeout=15000;request.ReadWriteTimeout=15000;
-            using(var response=request.GetResponse())using(var input=response.GetResponseStream())using(var output=new MemoryStream()) {
+            bool hub=url.StartsWith(GitHub+"/",StringComparison.Ordinal) || url==GitHubFeed;
+            DateTimeOffset until;
+            lock(Retry)if(Retry.TryGetValue(hub,out until) && until>DateTimeOffset.UtcNow)throw new WebException("Rate limited. Retry later.");
+            for(int hop=0;hop<=1;hop++) {
+                var request=(HttpWebRequest)WebRequest.Create(url);
+                request.Method=method;request.UserAgent="PrecogEditionLauncher/0.1.5";
+                request.Timeout=10000;request.ReadWriteTimeout=15000;request.AllowAutoRedirect=false;
+                HttpWebResponse response;
+                try {response=(HttpWebResponse)request.GetResponse();}
+                catch(WebException e) {
+                    if(e.Response!=null)using(var error=e.Response) {
+                        string after=error.Headers["Retry-After"];int seconds;
+                        if(Int32.TryParse(after,out seconds) && seconds>0)until=DateTimeOffset.UtcNow.AddSeconds(seconds);
+                        else if(!DateTimeOffset.TryParse(after,CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal,out until))throw;
+                        lock(Retry)Retry[hub]=until;
+                    }
+                    throw;
+                }
+                if(response.StatusCode==HttpStatusCode.OK && response.ResponseUri.AbsoluteUri==url)return response;
+                var next=response.Headers["Location"];
+                int status=(int)response.StatusCode;
+                response.Close();
+                if(hop!=0 || !url.StartsWith(GitHub+"/releases/download/",StringComparison.Ordinal) ||
+                        status<301 || status>308 || next==null ||
+                        !next.StartsWith("https://release-assets.githubusercontent.com/",StringComparison.Ordinal))break;
+                url=next;
+            }
+            throw new InvalidDataException("Unexpected release response.");
+        }
+        static byte[] Download(string url,long limit) {
+            using(var response=Open(url))using(var input=response.GetResponseStream())using(var output=new MemoryStream()) {
                 byte[] buffer=new byte[65536];int read;
                 while((read=input.Read(buffer,0,buffer.Length))>0) {if(output.Length+read>limit)throw new InvalidDataException("Release metadata exceeds size limit.");output.Write(buffer,0,read);}
                 return output.ToArray();
             }
         }
+        static bool Page(string url) {
+            try {using(var response=Open(url,"HEAD"))return true;}
+            catch(WebException){return false;}
+            catch(InvalidDataException){return false;}
+            catch(IOException){return false;}
+        }
+        public static string Partial {get;private set;}
         public static UpdateOffer Check(string root) {
-            if(Environment.GetEnvironmentVariable("RECOMPLAUNCHER")=="1")return null;
-            var current=ReadManifest(Path.Combine(root,ManifestName));
-            object[] releases;
-            try {releases=Json.DeserializeObject(Encoding.UTF8.GetString(Download("https://api.github.com/repos/"+Repository+"/releases?per_page=30",4*1024*1024))) as object[];}
-            catch(WebException error) {var response=error.Response as HttpWebResponse;if(response!=null && response.StatusCode==HttpStatusCode.NotFound)return null;throw;}
-            if(releases==null)throw new InvalidDataException("Unexpected release response.");
-            UpdateOffer best=null;
-            foreach(var item in releases) {
-                var release=item as Dictionary<string,object>;if(release==null || !release.ContainsKey("draft") || !release.ContainsKey("prerelease") || !Equals(release["draft"],false) || !Equals(release["prerelease"],false))continue;
-                string tag=Convert.ToString(release["tag_name"]),version=tag.StartsWith("v")?tag.Substring(1):tag;
-                if(!Regex.IsMatch(version,@"^\d{1,4}\.\d{1,4}\.\d{1,4}$") || VersionOf(version)<=VersionOf(current.version))continue;
-                string name="precog-update-from-"+current.version+".json";
-                var assets=release["assets"] as object[];if(assets==null)continue;
-                string baseUrl="https://github.com/"+Repository+"/releases/download/"+tag+"/";
-                if(!assets.OfType<Dictionary<string,object>>().Any(a=>Convert.ToString(a["name"])==name && Convert.ToString(a["browser_download_url"])==baseUrl+name && Convert.ToString(a["state"])=="uploaded"))continue;
-                var offer=Json.Deserialize<UpdateOffer>(Encoding.UTF8.GetString(Download(baseUrl+name,65536)));
-                ValidateOffer(offer,current.version);
-                if(offer.version!=version || !assets.OfType<Dictionary<string,object>>().Any(a=>Convert.ToString(a["name"])==offer.archive && Convert.ToString(a["browser_download_url"])==baseUrl+offer.archive && Convert.ToInt64(a["size"])==offer.bytes))continue;
-                offer.url=baseUrl+offer.archive;offer.release_url="https://github.com/"+Repository+"/releases/tag/"+tag;
-                if(best==null || VersionOf(best.version)<VersionOf(offer.version))best=offer;
+            if(Managed)return null;
+            return Both(ReadManifest(Path.Combine(root,ManifestName)).version,Download,Page);
+        }
+        internal static UpdateOffer Both(string current,Func<string,long,byte[]> fetch,Func<string,bool> page) {
+            Partial="";
+            if(Managed)return null;
+            var jobs=new[]{false,true}.Select(hub=>Task.Run(()=>{
+                try {
+                    var input=fetch(hub?GitHubFeed:Feed,4*1024*1024);
+                    return Tuple.Create(true,Select(current,input,fetch,hub));
+                } catch(WebException){} catch(IOException){} catch(ArgumentException){} catch(InvalidOperationException){}
+                return Tuple.Create(false,(UpdateOffer)null);
+            })).ToArray();
+            Task.WaitAll(jobs);
+            if(!jobs.Any(j=>j.Result.Item1))throw new IOException("Check unavailable. Retry later.");
+            if(!jobs[0].Result.Item1)Partial=" GitLab unavailable.";
+            if(!jobs[1].Result.Item1)Partial=" GitHub unavailable.";
+            var offers=jobs.Select(j=>j.Result.Item2).Where(o=>o!=null)
+                .OrderByDescending(o=>VersionOf(o.version)).ThenByDescending(o=>o.archive!=null).ToArray();
+            if(offers.Length==0)return null;
+            var best=offers[0];
+            bool same=offers.Length==2 && offers[1].version==best.version && offers[1].archive==best.archive;
+            if(same) {
+                var other=offers[1];
+                if(best.sha256!=other.sha256 || best.bytes!=other.bytes || best.manifest_sha256!=other.manifest_sha256)
+                    throw new InvalidDataException("Release identities conflict. Retry later.");
+                if(best.archive!=null)best.mirror=other.url;
+            }
+            if(best.archive==null && !page(best.release_url)) {
+                if(!same || !page(offers[1].release_url))throw new IOException("Release page unavailable. Retry later.");
+                Partial=" Primary release page unavailable.";
+                return offers[1];
             }
             return best;
         }
+        static Dictionary<string,object> Asset(object[] links,string version,string name,bool hub) {
+            var matches=links.OfType<Dictionary<string,object>>().Where(a=>a.ContainsKey("name") && Equals(a["name"],name)).ToArray();
+            string key=hub?"browser_download_url":"url";
+            if(matches.Length!=1 || !matches[0].ContainsKey(key))return null;
+            var item=matches[0];
+            if(hub && (!item.ContainsKey("state") || !Equals(item["state"],"uploaded")))return null;
+            return AssetUrl(item[key] as string,version,name,hub)?item:null;
+        }
+        static void VerifyAsset(UpdateOffer offer,Dictionary<string,object> file,string name,bool hub,Func<string,long,byte[]> fetch) {
+            string digest;long size;
+            if(hub) {
+                var hash=file.ContainsKey("digest")?file["digest"] as string:null;
+                if(!Regex.IsMatch(hash??"",@"\Asha256:[0-9a-f]{64}\z") || !file.ContainsKey("size") ||
+                        !(file["size"] is int || file["size"] is long))throw new InvalidDataException("Missing GitHub checksum or size.");
+                digest=hash.Substring(7);size=Convert.ToInt64(file["size"]);
+            } else {
+                string commit=offer.url.Substring((Repository+"/-/raw/").Length,40);
+                string url=ProjectApi+"/repository/files/v"+offer.version+"%2F"+name+"/raw?ref="+commit+"&lfs=false";
+                string pointer=Encoding.ASCII.GetString(fetch(url,1024));
+                var match=Regex.Match(pointer,@"\Aversion https://git-lfs\.github\.com/spec/v1\noid sha256:([0-9a-f]{64})\nsize ([1-9][0-9]{0,9})\n\z");
+                if(!match.Success)throw new InvalidDataException("Invalid Git LFS identity.");
+                digest=match.Groups[1].Value;size=Int64.Parse(match.Groups[2].Value,CultureInfo.InvariantCulture);
+            }
+            if(size<=0 || size>2L*1024*1024*1024 || offer.archive!=null && (size!=offer.bytes || digest!=offer.sha256))
+                throw new InvalidDataException("Release metadata does not match the update.");
+            offer.bytes=size;offer.sha256=digest;
+        }
+        internal static UpdateOffer Select(string current,byte[] feed,Func<string,long,byte[]> fetch,bool hub=false) {
+            var parser=new JavaScriptSerializer{MaxJsonLength=4*1024*1024};
+            var releases=parser.DeserializeObject(Encoding.UTF8.GetString(feed)) as object[];
+            if(releases==null)throw new IOException("Unexpected release response.");
+            UpdateOffer best=null;
+            Dictionary<string,object> chosen=null;
+            string descriptor=null,filename=null;
+            foreach(var release in releases.OfType<Dictionary<string,object>>()) {
+                var time=hub?"published_at":"released_at";
+                if(!new[]{"tag_name",time,"assets"}.All(release.ContainsKey)
+                        || new[]{"draft","prerelease","upcoming_release"}.Any(k=>release.ContainsKey(k) && !Equals(release[k],false)))continue;
+                string tag=release["tag_name"] as string, stamp=release[time] as string;
+                DateTimeOffset published;
+                if(!Regex.IsMatch(tag??"",@"\Av[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}\z")
+                        || !Regex.IsMatch(stamp??"",@"(?:Z|[+-][0-9]{2}:[0-9]{2})\z")
+                        || !DateTimeOffset.TryParse(stamp,CultureInfo.InvariantCulture,DateTimeStyles.None,out published)
+                        || published>DateTimeOffset.UtcNow)continue;
+                string version=tag.Substring(1),page=(hub?GitHub+"/releases/tag/":Repository+"/-/releases/")+tag;
+                if(VersionOf(version)<=VersionOf(current) || best!=null && VersionOf(version)<=VersionOf(best.version))continue;
+                object[] files;
+                if(hub) {
+                    if(!new[]{"draft","prerelease","html_url"}.All(release.ContainsKey) || !Equals(release["html_url"],page))continue;
+                    files=release["assets"] as object[];
+                } else {
+                    if(!release.ContainsKey("_links") || !release.ContainsKey("upcoming_release"))continue;
+                    var links=release["_links"] as Dictionary<string,object>;
+                    var assets=release["assets"] as Dictionary<string,object>;
+                    if(links==null || !links.ContainsKey("self") || !Equals(links["self"],page) || assets==null || !assets.ContainsKey("links"))continue;
+                    files=assets["links"] as object[];
+                }
+                if(files==null)continue;
+                string key=hub?"browser_download_url":"url";
+                string archive="Precog-Update-"+current+"-to-"+version+".zip";
+                var meta=Asset(files,version,"precog-update-from-"+current+".json",hub);
+                var file=Asset(files,version,archive,hub);
+                string desc=meta!=null?(string)meta[key]:null;
+                string url=file!=null?(string)file[key]:null;
+                if(desc==null || url==null || desc.Substring(0,desc.LastIndexOf('/'))!=url.Substring(0,url.LastIndexOf('/'))) {
+                    archive="Minority-Report-Everybody-Runs-Precog-Edition-"+version+"-Windows-x64.zip";
+                    file=Asset(files,version,archive,hub);
+                    if(file==null)continue;
+                    desc=null;url=(string)file[key];
+                }
+                descriptor=desc;chosen=file;filename=archive;
+                best=new UpdateOffer{version=version,release_url=page,url=url};
+            }
+            if(best==null)return null;
+            if(descriptor!=null) {
+                var offer=parser.Deserialize<UpdateOffer>(Encoding.UTF8.GetString(fetch(descriptor,65536)));
+                ValidateOffer(offer,current);
+                if(offer.version!=best.version || offer.archive!=filename)throw new InvalidDataException("Unexpected update version.");
+                offer.url=best.url;offer.release_url=best.release_url;offer.mirror=null;
+                best=offer;
+            }
+            VerifyAsset(best,chosen,filename,hub,fetch);
+            return best;
+        }
+
         public static void ValidateOffer(UpdateOffer offer,string current) {
             if(offer==null || offer.from_version!=current || VersionOf(offer.version)<=VersionOf(current) || !Regex.IsMatch(offer.archive??"",@"^Precog-Update-[0-9.]+-to-[0-9.]+\.zip$") || !Digest(offer.sha256) || !Digest(offer.manifest_sha256) || offer.bytes<=0 || offer.bytes>2L*1024*1024*1024)throw new InvalidDataException("Incompatible update offer.");
         }
+        static void Transfer(string url,string archive,UpdateOffer offer,Action<string> progress,CancellationToken cancel) {
+            using(var response=Open(url))using(var input=response.GetResponseStream())using(var output=new FileStream(archive,FileMode.CreateNew)) {
+                if(response.ContentLength>=0 && response.ContentLength!=offer.bytes)throw new InvalidDataException("Update size differs from the release descriptor.");
+                byte[] buffer=new byte[1024*1024];long count=0;
+                for(;;) {
+                    cancel.ThrowIfCancellationRequested();
+                    int read;
+                    try {read=input.Read(buffer,0,buffer.Length);}
+                    catch(IOException e){throw new WebException("Download interrupted.",e);}
+                    if(read==0)break;
+                    count+=read;
+                    if(count>offer.bytes)throw new InvalidDataException("Update exceeds published size.");
+                    output.Write(buffer,0,read);
+                    progress("Downloading changed files: "+(100*count/offer.bytes)+"%");
+                }
+                if(count!=offer.bytes)throw new WebException("Incomplete update download.");
+            }
+        }
+        internal static void TransferOnce(UpdateOffer offer,string archive,Action<string> transfer) {
+            bool hub=AssetUrl(offer.url,offer.version,offer.archive,true);
+            if(!AssetUrl(offer.url,offer.version,offer.archive,hub) ||
+                    offer.mirror!=null && !AssetUrl(offer.mirror,offer.version,offer.archive,!hub))
+                throw new InvalidDataException("Unexpected download URL.");
+            try {transfer(offer.url);}
+            catch(WebException) {
+                if(offer.mirror==null)throw;
+                File.Delete(archive);
+                transfer(offer.mirror);
+            }
+        }
         public static string DownloadAndStage(string root,UpdateOffer offer,Action<string> progress,CancellationToken cancel) {
-            if(Environment.GetEnvironmentVariable("RECOMPLAUNCHER")=="1")throw new IOException("RecompLauncher manages updates for this installation.");
+            if(Managed)throw new IOException("RecompLauncher manages updates for this installation.");
             ValidateOffer(offer,ReadManifest(Path.Combine(root,ManifestName)).version);
             string stage=Safe(root,StageName);
             if(Directory.Exists(stage))throw new IOException("An earlier update is staged. Restart the launcher to recover it.");
             Directory.CreateDirectory(stage);string archive=Path.Combine(stage,"update.zip");
             try {
-                string expected="https://github.com/"+Repository+"/releases/download/";
-                if(offer.url==null || !offer.url.StartsWith(expected,StringComparison.Ordinal))throw new InvalidDataException("Unexpected download URL.");
-                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-                var request=(HttpWebRequest)WebRequest.Create(offer.url);request.UserAgent="PrecogEditionLauncher/0.1.0";request.Timeout=15000;request.ReadWriteTimeout=15000;
-                using(var response=request.GetResponse())using(var input=response.GetResponseStream())using(var output=new FileStream(archive,FileMode.CreateNew)) {
-                    byte[] buffer=new byte[1024*1024];long count=0;int read;
-                    while((read=input.Read(buffer,0,buffer.Length))>0) {cancel.ThrowIfCancellationRequested();count+=read;if(count>offer.bytes)throw new InvalidDataException("Update exceeds published size.");output.Write(buffer,0,read);progress("Downloading changed files: "+(100*count/offer.bytes)+"%");}
-                    if(count!=offer.bytes)throw new InvalidDataException("Incomplete update download.");
-                }
+                TransferOnce(offer,archive,url=>{cancel.ThrowIfCancellationRequested();Transfer(url,archive,offer,progress,cancel);});
                 Stage(root,archive,offer,cancel);
                 return stage;
             } catch {if(!File.Exists(Path.Combine(stage,"transaction.json")))Directory.Delete(stage,true);throw;}

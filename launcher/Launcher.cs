@@ -115,7 +115,7 @@ namespace PrecogEdition {
                 Get<Button>("Play").IsEnabled = !running && !launching && installation == null && missing == null;
                 Get<Button>("InstallTextures").IsEnabled = !running && !launching && installation == null;
                 Get<CheckBox>("Diagnostics").IsEnabled = !running && !launching && installation == null;
-                Get<Button>("Updates").IsEnabled = Environment.GetEnvironmentVariable("RECOMPLAUNCHER")!="1" && !running && !launching && installation == null && File.Exists(Path.Combine(Directory.GetParent(root).FullName,ReleaseUpdate.ManifestName));
+                Get<Button>("Updates").IsEnabled = !ReleaseUpdate.Managed && !running && !launching && installation == null && File.Exists(Path.Combine(Directory.GetParent(root).FullName,ReleaseUpdate.ManifestName));
                 bool ready=GameInstallation.Ready(root);
                 Get<Button>("Play").Content = running ? "GAME RUNNING" : launching ? "STARTING…" : installation!=null ? "INSTALLING…" : ready ? "PLAY GAME" : "INSTALL GAME";
                 Get<TextBlock>("Status").Text = installationStatus ?? failure ?? (running ? "Game running. Close it before installing HD textures." : missing ?? (ready ? "Ready to play. Your saves and settings are preserved." : "Install your game first. Put your Xbox ISO in assets, then select Install Game."));
@@ -178,8 +178,13 @@ namespace PrecogEdition {
             try {
                 string package=Directory.GetParent(root).FullName;
                 var offer=await System.Threading.Tasks.Task.Run(()=>ReleaseUpdate.Check(package));
-                if(offer==null){failure="No compatible verified update is published.";return;}
-                if(MessageBox.Show(window,"Install verified release "+offer.version+"? Only changed program files will download. Your assets, saves, settings and HD textures stay in place.","Precog Edition update",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+                if(offer==null){failure="No compatible verified update is published."+ReleaseUpdate.Partial;return;}
+                if(offer.archive==null) {
+                    if(MessageBox.Show(window,"Version "+offer.version+" is available as a full Windows ZIP. Open its release page?"+ReleaseUpdate.Partial,"Precog Edition update",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes)
+                        Process.Start(new ProcessStartInfo(offer.release_url){UseShellExecute=true});
+                    return;
+                }
+                if(MessageBox.Show(window,"Install verified release "+offer.version+"? Only changed program files will download. Your assets, saves, settings and HD textures stay in place."+ReleaseUpdate.Partial,"Precog Edition update",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
                 installation=new CancellationTokenSource();
                 var progress=new Progress<string>(message=>{installationStatus=message;Refresh();});
                 await System.Threading.Tasks.Task.Run(()=>ReleaseUpdate.DownloadAndStage(package,offer,message=>((IProgress<string>)progress).Report(message),installation.Token));

@@ -8,6 +8,24 @@ managed=importlib.util.module_from_spec(spec);spec.loader.exec_module(managed)
 from test_release_update import Updates,p,publisher
 
 class Managed(unittest.TestCase):
+    def test_windows_profile(self):
+        profile=json.loads(Path(managed.__file__).with_name('recomplauncher.json').read_text())
+        self.assertNotIn('repo',profile)
+        self.assertEqual(profile['start']['opens'],'game')
+        self.assertEqual(profile['start']['args'][-1],'play')
+        self.assertEqual(profile['folders']['game'],[{'path':'{data}/assets'}])
+        self.assertTrue(profile['settings'])
+        self.assertEqual(profile['saves'],['{data}/GameData/hdd','{data}/GameData/settings.toml'])
+
+    def test_local_library_data(self):
+        with tempfile.TemporaryDirectory() as temp:
+            package=Path(temp).resolve()
+            with patch.dict(os.environ,{'RECOMPLAUNCHER':'1','RECOMPLAUNCHER_DATA':str(package/'recompdata')}):
+                self.assertEqual(managed.managed_root(package),package/'recompdata')
+                for unsafe in (package,package.parent,package/'tools',package/'GameData'):
+                    os.environ['RECOMPLAUNCHER_DATA']=str(unsafe)
+                    with self.assertRaises(ValueError):managed.managed_root(package)
+
     def test_clean_upgrade_failure_and_preservation(self):
         with tempfile.TemporaryDirectory() as temp:
             base=Path(temp);package=base/'package';receipt=Updates().release(package,'0.1.1');root=base/'managed';root.mkdir()

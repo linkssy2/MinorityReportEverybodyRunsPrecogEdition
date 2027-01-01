@@ -10,7 +10,7 @@ backup.mkdir(parents=True,exist_ok=False)
 files={name:build/name for name in ['Play Precog Edition.exe','Precog Edition Launcher.exe']}
 for name in ['MinorityReport.exe','MinorityReport.dll','Precog Update.exe','Precog Shader Prep.exe','compiler/MinorityReport.lib']:
     files['GameData/'+name]=build/name
-for name in ['launch.py','update.py']:files['GameData/linux/'+name]=ROOT/'launcher/linux'/name
+for name in ['launch.py','update.py','gitlab_release.py']:files['GameData/linux/'+name]=ROOT/'launcher/linux'/name
 files['README-LINUX.txt']=ROOT/'launcher/linux/README-LINUX.txt'
 for path in (build/'shader-sources').glob('*.hlsl'):files['GameData/shader-sources/'+path.name]=path
 for name,source in files.items():

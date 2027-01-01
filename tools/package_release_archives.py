@@ -86,7 +86,7 @@ upgrade_notice=(root/'docs/UPDATING.txt').read_text(encoding='utf-8')
 runtime['GameData/README.txt']=metadata/'README.txt'
 runtime['recomplauncher.json']=root/'launcher/recomplauncher.json'
 runtime['tools/recomplauncher.py']=root/'launcher/recomplauncher.py'
-for name in ['installation.py','update.py']:
+for name in ['installation.py','update.py','gitlab_release.py']:
     runtime['tools/setup/'+name]=root/'launcher/linux'/name
 for path in (root/'launcher/python').iterdir():
     if path.is_file():runtime['tools/python/'+path.name]=path
@@ -97,6 +97,14 @@ if args.runtime_build:
     for key in ['build_passed','windows_startup_passed','verified_exe_sha256','verified_dll_sha256']:ledger[key]=proof[key]
     ledger['verification_scope']=proof['scope']
     ledger['verification_receipt_sha256']=digest(args.receipt)
+# A fresh launcher build has its own shader catalogue. The portable ledger can
+# still refer to obsolete shaders. The platform manifest adds the staged set.
+if args.launcher_build:
+    catalog=json.loads((root/'analysis/launcher/shader-prep-catalog.json').read_text())
+    for name,record in catalog['files'].items():
+        if digest(runtime['GameData/shader-sources/'+name])!=record['sha256']:
+            raise ValueError('Changed shader source: '+name)
+    ledger['files']=[row for row in ledger['files'] if not row['path'].startswith('GameData/shader-sources/')]
 for row in ledger['files']:
     path=runtime[row['path']]
     row.update(bytes=path.stat().st_size,sha256=digest(path))
@@ -122,6 +130,7 @@ assert not any(name.endswith('.sh') or 'linux' in name.lower() for name in runti
 source={}
 source['docs/UPDATING.txt']=root/'docs/UPDATING.txt'
 source['docs/RELEASE-0.1.3.md']=root/'docs/RELEASE-0.1.3.md'
+source['docs/RELEASE-0.1.5.md']=root/'docs/RELEASE-0.1.5.md'
 
 source['docs/RECOMPLAUNCHER.md']=root/'docs/RECOMPLAUNCHER.md'
 source['docs/PIPELINE-PREWARMING.md']=root/'docs/PIPELINE-PREWARMING.md'

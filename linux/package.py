@@ -12,7 +12,11 @@ def copy(p,d):
     shutil.copy2(p,d)
 def headers(src,d):
     for p in src.rglob('*.h'): copy(p,d/p.relative_to(src))
-def hashfile(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+def hashfile(p):
+    h=hashlib.sha256()
+    with p.open('rb') as f:
+        while block:=f.read(1024*1024):h.update(block)
+    return h.hexdigest()
 objects=sorted((build/'CMakeFiles/MinorityReport.dir').rglob('*.cpp.o'))
 private={'pc_controls.cpp.o','nicki_secondary.cpp.o','shoulder_pose.cpp.o'}
 if not private<=set(p.name for p in objects): raise ValueError('Missing title objects')
@@ -38,6 +42,7 @@ for name in ('python3-tk','libtk8.6','libtcl8.6','tk8.6-blt2.5','libxss1'):
     copy(tk/'share/doc'/name/'copyright',kit/'licenses'/name)
 copy(root/'launcher/assets/precog-cover-clean.png',kit/'cover.png')
 copy(root/'linux/launcher.py',kit/'launcher.py')
+copy(root/'launcher/linux/gitlab_release.py',kit/'gitlab_release.py')
 copy(root/'config/game.toml',kit/'game.toml')
 shutil.copytree(root/'sdk/xdk/4831',kit/'xdk/4831')
 headers(root/'sdk/runtime/cpu',kit/'guest/cpu')
@@ -76,7 +81,8 @@ copy(root/'launcher/assets/precrime-icon.png',stage/'precog.png')
 (stage/'AppRun').chmod(0o755)
 manifest=json.loads((root/'launcher/recomplauncher.json').read_text())
 manifest['prepare']=dict(program=['Precog-Edition-Linux-x86_64.AppImage','AppRun'],args=['prepare','{input:game}'],label='Importing ISO, compiling game and preparing Vulkan shaders',done=['{data}/GameData/native-version'],keeps_copy=True)
-manifest['start']=dict(program=['Precog-Edition-Linux-x86_64.AppImage','AppRun'],args=['play'])
+manifest['start'].update(program=['Precog-Edition-Linux-x86_64.AppImage','AppRun'],args=['play'])
+manifest['folders']['game']=[{'path':'{data}/GameData/assets'}]
 
 (stage/'recomplauncher.json').write_text(json.dumps(manifest,indent=2))
 runtime=deps/'runtime-x86_64'

@@ -10,6 +10,75 @@ static class ReleaseUpdateTests {
     static readonly JavaScriptSerializer Json=new JavaScriptSerializer();
     static void Check(bool ok,string message){if(!ok)throw new Exception(message);}
     static void Reject(Action action){try{action();}catch(InvalidDataException){return;}catch(IOException){return;}catch(ArgumentException){return;}throw new Exception("Unsafe update accepted");}
+    static void GitLab(UpdateOffer offer) {
+        string encoded="https://gitlab.com/api/v4/projects/90893316/repository/files/v0.2.0%2Fpackage.zip/raw";
+        Check(new Uri(encoded).AbsoluteUri==encoded,"GitLab API file paths must retain the encoded slash");
+        string page=ReleaseUpdate.Repository+"/-/releases/v0.2.0";
+        string raw=ReleaseUpdate.Repository+"/-/raw/"+new string('f',40)+"/v0.2.0/";
+        string windows="Minority-Report-Everybody-Runs-Precog-Edition-0.2.0-Windows-x64.zip";
+        string descriptor="precog-update-from-0.1.0.json";
+        var links=new List<object>();
+        var feed=new[]{new{tag_name="v0.2.0",released_at="2025-01-01T00:00:00.000Z",upcoming_release=false,
+                           _links=new{self=page},assets=new{links=links}}};
+        int downloads=0;
+        Func<string,string,UpdateOffer> select=(version,json)=>ReleaseUpdate.Select(version,System.Text.Encoding.UTF8.GetBytes(json),(url,limit)=>{
+            if(url.Contains("/repository/files/") && limit==1024)return System.Text.Encoding.ASCII.GetBytes(
+                "version https://git-lfs.github.com/spec/v1\noid sha256:"+offer.sha256+"\nsize "+offer.bytes+"\n");
+            Check(url==raw+descriptor && limit==65536,"Wrong update descriptor");
+            downloads++;
+            return System.Text.Encoding.UTF8.GetBytes(Json.Serialize(offer));
+        });
+        links.Add(new{name=windows,url=raw+windows+"?inline=false"});
+        string full=Json.Serialize(feed);
+        var manual=select("0.1.0",full);
+        Check(manual!=null && manual.archive==null && manual.release_url==page,"Full Windows package page");
+        Check(select("0.2.0",full)==null,"Current version");
+        foreach(var invalid in new[]{full.Replace("gitlab.com","wrong.example"),full.Replace("2025-","2999-"),
+                full.Replace("false","true"),full.Replace("v0.2.0/","v0.2.1/"),full.Replace("inline=false","next=bad")})
+            Check(select("0.1.0",invalid)==null,"Invalid release accepted");
+        links.Add(links[0]);
+        Check(select("0.1.0",Json.Serialize(feed))==null,"Duplicate downloads");
+        links.Clear();
+        links.Add(new{name=descriptor,url=raw+descriptor});
+        links.Add(new{name=offer.archive,url=raw+offer.archive});
+        Check(select("0.1.0",Json.Serialize(feed).Replace(raw+descriptor,raw.Replace(new string('f',40),new string('d',40))+descriptor))==null,"Mismatched assets");
+        Check(downloads==0,"Unexpected metadata request");
+        var delta=select("0.1.0",Json.Serialize(feed));
+        Check(downloads==1 && delta.url==raw+offer.archive && delta.release_url==page,"Delta from one immutable revision");
+        string gh="https://github.com/linkssy2/MinorityReportEverybodyRunsPrecogEdition/releases/";
+        string ghUrl=gh+"download/v0.2.0/";
+        string ghFeed=Json.Serialize(new[]{new{tag_name="v0.2.0",published_at="2025-01-01T00:00:00Z",
+            draft=false,prerelease=false,html_url=gh+"tag/v0.2.0",
+            assets=new object[]{new{name=descriptor,state="uploaded",browser_download_url=ghUrl+descriptor},
+            new{name=offer.archive,state="uploaded",browser_download_url=ghUrl+offer.archive,size=offer.bytes,digest="sha256:"+offer.sha256}}}});
+        Func<string,long,byte[]> read=(url,limit)=>{
+            string body=url.Contains("api.github.com")?ghFeed:url.Contains("/releases?")?Json.Serialize(feed):
+                url.Contains("/repository/files/")?"version https://git-lfs.github.com/spec/v1\noid sha256:"+offer.sha256+"\nsize "+offer.bytes+"\n":Json.Serialize(offer);
+            return System.Text.Encoding.UTF8.GetBytes(body);
+        };
+        var pair=ReleaseUpdate.Both("0.1.0",read,url=>true);
+        Check(pair.mirror==ghUrl+offer.archive,"Matching GitHub mirror");
+        foreach(bool reverse in new[]{false,true}) {
+            if(reverse){var temp=pair.url;pair.url=pair.mirror;pair.mirror=temp;}
+            string partial=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+            int calls=0;
+            ReleaseUpdate.TransferOnce(pair,partial,url=>{
+                if(++calls==1){File.WriteAllText(partial,"short");throw new System.Net.WebException();}
+                Check(url==pair.mirror && !File.Exists(partial),"Restart from byte zero");
+            });
+            Check(calls==2,"One mirror retry");
+            calls=0;
+            Reject(()=>ReleaseUpdate.TransferOnce(pair,partial,url=>{calls++;throw new InvalidDataException();}));
+            Check(calls==1,"Integrity failure stops");
+        }
+        var only=ReleaseUpdate.Both("0.1.0",(url,limit)=>{
+            if(url.Contains("gitlab.com"))throw new System.Net.WebException();
+            return read(url,limit);
+        },url=>true);
+        Check(only.url==ghUrl+offer.archive && only.mirror==null,"Single host");
+        Reject(()=>ReleaseUpdate.Both("0.1.0",(url,limit)=>{throw new System.Net.WebException();},url=>false));
+        Console.WriteLine("PASS GitLab feed, manual Windows download, delta and invalid URL checks.");
+    }
     static ReleaseManifest Manifest(string root,string version){
         var m=new ReleaseManifest{format=1,product=ReleaseUpdate.Product,version=version,game_xbe_sha1="3ebd5be4c69767b9c3e690d0483faca4d5efa36f",build_passed=true,windows_startup_passed=true,files=new List<ReleaseFile>()};
         foreach(string name in new[]{"Play Precog Edition.exe","Precog Edition Launcher.exe","GameData/Precog Update.exe","GameData/MinorityReport.exe","GameData/MinorityReport.dll"}){
@@ -30,6 +99,7 @@ static class ReleaseUpdateTests {
             archive.CreateEntryFromFile(Path.Combine(target,ReleaseUpdate.ManifestName),ReleaseUpdate.ManifestName);
         }
         var offer=new UpdateOffer{from_version="0.1.0",version="0.2.0",archive="Precog-Update-0.1.0-to-0.2.0.zip",sha256=ReleaseUpdate.Hash(zip),bytes=new FileInfo(zip).Length,manifest_sha256=ReleaseUpdate.Hash(Path.Combine(target,ReleaseUpdate.ManifestName))};
+        GitLab(offer);
         next.windows_startup_passed=false;Reject(()=>ReleaseUpdate.Validate(next));next.windows_startup_passed=true;
         for(int scenario=0;scenario<5;scenario++){
             string root=Path.Combine(fixture,"update-case-"+scenario);var old=Manifest(root,"0.1.0");

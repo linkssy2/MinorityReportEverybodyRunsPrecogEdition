@@ -1,5 +1,5 @@
 """Standalone Precog Edition launcher. RecompLauncher calls prepare and play directly."""
-import json, os, queue, signal, subprocess, sys, threading, urllib.request
+import os, queue, runpy, signal, subprocess, sys, threading
 from pathlib import Path
 
 def launch(kit,data,default,select_location):
@@ -83,18 +83,17 @@ def launch(kit,data,default,select_location):
             env.pop('LD_LIBRARY_PATH',None)
             subprocess.Popen(['xdg-open',str(path)],env=env)
         except OSError as e: say(str(e))
+    managed=os.environ.get('RECOMPLAUNCHER')=='1' or bool(os.environ.get('RECOMPLAUNCHER_DATA'))
+    updates={}
     def check():
         nonlocal checking
-        if checking: return
+        if managed or checking: return
         checking=True
         say('Checking for a native Linux release…')
         def worker():
             try:
-                repo=json.loads((kit.parent/'recomplauncher.json').read_text())['repo']
-                with urllib.request.urlopen('https://api.github.com/repos/'+repo+'/releases/latest',timeout=10) as response:
-                    release=json.load(response)
-                found=any(a['name']=='Precog-Edition-Linux-x86_64.AppImage' for a in release['assets'])
-                events.put(('release',release['tag_name'] if found else ''))
+                if not updates:updates.update(runpy.run_path(str(kit/'gitlab_release.py')))
+                events.put(('release',updates['latest_native']()))
             except Exception as e: events.put(('error',str(e)))
         threading.Thread(target=worker,daemon=True).start()
     def unavailable():
@@ -127,7 +126,7 @@ def launch(kit,data,default,select_location):
         installed=ready()
         button('PLAY GAME' if installed else 'INSTALL GAME',lambda:start('play') if installed else location()).focus_set()
         button('OPTIONS',options)
-        button('CHECK FOR UPDATES',check)
+        if not managed:button('CHECK FOR UPDATES',check)
         button('SAVE FILES',lambda:folder(data/'hdd'))
         button('GAME FOLDER',lambda:folder(data))
         say(message or ('Storage unavailable. Mount the drive or choose an install location.' if unavailable() else
@@ -201,11 +200,14 @@ def launch(kit,data,default,select_location):
                 checking=False
                 if child:continue
                 if event=='error': say('Update check failed. '+arg)
-                elif not arg: say('The latest release has no native Linux AppImage.')
-                elif messagebox.askyesno('Linux release',f'Latest native release is {arg}. Open the download page?'):
-                    repo=json.loads((kit.parent/'recomplauncher.json').read_text())['repo']
-                    subprocess.Popen(['xdg-open','https://github.com/'+repo+'/releases/latest'],env={k:v for k,v in os.environ.items() if k!='LD_LIBRARY_PATH'})
-                say('Latest native release '+arg if event=='release' and arg else canvas.itemcget(status,'text'))
+                elif not arg: say('No newer Linux AppImage is available.')
+                else:
+                    notice='Version '+arg['version']+' is available on '+arg['source']+'.'+arg['notice']
+                    say(notice)
+                    if messagebox.askyesno('Linux release',notice+' Open the download page?'):
+                        url=arg['release_url']
+                        try:subprocess.Popen(['xdg-open',url],env={k:v for k,v in os.environ.items() if k!='LD_LIBRARY_PATH'})
+                        except OSError:say('Open '+url)
         ui.after(80,drain)
     def close():
         nonlocal closing

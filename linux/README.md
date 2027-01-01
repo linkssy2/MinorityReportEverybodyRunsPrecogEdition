@@ -8,7 +8,7 @@ Use an x86-64 Linux desktop with working Vulkan drivers. On Steam Deck, start in
 
 **RecompLauncher** — Import the local AppImage, select your Xbox ISO in setup and wait for compilation and Vulkan preparation to finish. Use **Play** in RecompLauncher to start the native game directly. The managed installation keeps its own saves and settings.
 
-**Standalone** — Make the AppImage executable and open it. Choose **Install Game**, pick your Xbox ISO and wait for **Play Game**. Open **Options** to install HD textures or enable diagnostics for the next play session. **Check for Updates** can open the latest native release page for a manual download. Linux does not apply Windows update patches.
+**Standalone** — Make the AppImage executable and open it. Choose **Install Game**, pick your Xbox ISO and wait for **Play Game**. Open **Options** to install HD textures or enable diagnostics for the next play session. **Check for Updates** can open the latest native release on GitHub or GitLab for a manual download. Close the launcher before replacing the AppImage and keep your GameData folder. Linux does not apply Windows update patches.
 
 For command-line setup, run these commands from the download directory.
 

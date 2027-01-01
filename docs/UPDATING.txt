@@ -1,7 +1,8 @@
 UPDATING PRECOG EDITION ON WINDOWS
 
-The 0.1.3 Windows game is unchanged from 0.1.2. If you already have 0.1.2,
-you can keep playing. For earlier versions, use the full Windows ZIP.
+Download the full 0.1.5 Windows ZIP once to enable GitHub and GitLab fallback.
+The game binaries are unchanged. Future updates may offer either a verified
+patch or a link to the full ZIP on the available release page.
 
 Close the launcher and game. Back up GameData/hdd and GameData/settings.toml.
 Merge the extracted package into your existing installation, replacing program

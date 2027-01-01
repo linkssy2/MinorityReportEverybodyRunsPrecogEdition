@@ -40,9 +40,9 @@ Open **Options → Graphics** from the main or pause menu. Start with the defaul
 
 ## Installation
 
-[Downloads](https://github.com/linkssy2/MinorityReportEverybodyRunsPrecogEdition/releases) · [0.1.3 release notes](docs/RELEASE-0.1.3.md) · [Steam Deck and microSD setup](linux/README.md#steam-deck-and-microsd)
+[Downloads](https://github.com/linkssy2/MinorityReportEverybodyRunsPrecogEdition/releases) · [0.1.5 release notes](docs/RELEASE-0.1.5.md) · [Steam Deck and microSD setup](linux/README.md#steam-deck-and-microsd)
 
-Choose the Windows-x64 ZIP or the native Linux AppImage. The source ZIP is for developers. The optional [HD pack](https://github.com/linkssy2/MinorityReportEverybodyRunsPrecogEdition/releases/tag/v0.1.0) is a separate download. Existing Windows 0.1.2 players can keep their installation.
+Choose the Windows-x64 ZIP or the native Linux AppImage. The source ZIP is for developers. The optional [HD pack](https://github.com/linkssy2/MinorityReportEverybodyRunsPrecogEdition/releases/tag/v0.1.0) is a separate download. Download the full 0.1.5 package to enable GitHub and GitLab fallback.
 
 ### Windows
 

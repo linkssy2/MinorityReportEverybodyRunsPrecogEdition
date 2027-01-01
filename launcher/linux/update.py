@@ -1,8 +1,7 @@
 """Local, transactional release updater for the experimental Proton package."""
 from pathlib import Path
-import hashlib, json, os, re, shutil, time, urllib.request, urllib.error, uuid, zipfile
+import hashlib, json, os, re, runpy, shutil, time, uuid, zipfile
 
-REPOSITORY='linkssy2/MinorityReportEverybodyRunsPrecogEdition'
 MANIFEST='release-manifest.json'
 
 def digest(path):
@@ -49,32 +48,13 @@ def manifest(path):
     if files['GameData/MinorityReport.exe']['sha256']!=m['verified_exe_sha256'] or files['GameData/MinorityReport.dll']['sha256']!=m['verified_dll_sha256']:raise ValueError('Stale verification')
     return m
 
-def fetch(url,limit):
-    if not url.startswith(('https://api.github.com/repos/'+REPOSITORY+'/', 'https://github.com/'+REPOSITORY+'/releases/download/')):raise ValueError('Unexpected release host')
-    with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'PrecogEdition/0.1.0'}),timeout=20) as response:
-        data=response.read(limit+1)
-        if len(data)>limit:raise ValueError('Response too large')
-        return data
+def gitlab():
+    return runpy.run_path(str(Path(__file__).with_name('gitlab_release.py')))
 
 def check(root):
-    if __import__('os').environ.get('RECOMPLAUNCHER')=='1':return None
-    current=manifest(root/MANIFEST);best=None
-    try:releases=json.loads(fetch('https://api.github.com/repos/'+REPOSITORY+'/releases?per_page=30',4*1024*1024))
-    except urllib.error.HTTPError as error:
-        if error.code==404:return None
-        raise
-    for release in releases:
-        tag=release['tag_name'];v=tag.removeprefix('v')
-        if release['draft'] or release['prerelease'] or not re.fullmatch(r'\d{1,4}\.\d{1,4}\.\d{1,4}',v) or version(v)<=version(current['version']):continue
-        name='precog-update-from-'+current['version']+'.json';base='https://github.com/'+REPOSITORY+'/releases/download/'+tag+'/'
-        assets={a['name']:a for a in release['assets'] if a.get('state')=='uploaded'}
-        if name not in assets or assets[name]['browser_download_url']!=base+name:continue
-        offer=json.loads(fetch(base+name,65536));validate_offer(offer,current['version'])
-        asset=assets.get(offer['archive'])
-        if offer['version']!=v or not asset or asset['browser_download_url']!=base+offer['archive'] or asset['size']!=offer['bytes']:continue
-        offer['url']=base+offer['archive']
-        if best is None or version(v)>version(best['version']):best=offer
-    return best
+    if os.environ.get('RECOMPLAUNCHER')=='1' or os.environ.get('RECOMPLAUNCHER_DATA'):return None
+    current=manifest(root/MANIFEST)['version']
+    return gitlab()['latest_native'](current,validate_offer)
 
 def validate_offer(o,current):
     if o['from_version']!=current or version(o['version'])<=version(current) or not re.fullmatch(r'Precog-Update-[0-9.]+-to-[0-9.]+\.zip',o['archive']) or not valid_hash(o['sha256']) or not valid_hash(o['manifest_sha256']) or not 0<o['bytes']<=2*1024**3:raise ValueError('Incompatible update')
@@ -181,20 +161,12 @@ def apply(root,archive,offer,guard=lambda:None):
     except BaseException:recover(root);raise
 
 def run(root):
-    if __import__('os').environ.get('RECOMPLAUNCHER')=='1':
+    if os.environ.get('RECOMPLAUNCHER')=='1' or os.environ.get('RECOMPLAUNCHER_DATA'):
         print('RecompLauncher manages updates for this installation.');return 0
     finish(root);offer=check(root)
     if offer is None:print('No compatible verified update is published.');return 0
-    print('Verified release '+offer['version']+'; '+str(offer['bytes'])+' download bytes. Assets and saves stay in place.')
+    print('Verified release '+offer['version']+'; '+str(offer['bytes'])+' download bytes. Assets and saves stay in place.'+offer['notice'])
     if input('Install changed program files? [y/N] ').lower()!='y':return 0
     stage=safe(root,'.precog-update');stage.mkdir();archive=stage/'update.zip'
-    request=urllib.request.Request(offer['url'],headers={'User-Agent':'PrecogEdition/0.1.0'})
-    with urllib.request.urlopen(request,timeout=30) as response,archive.open('xb') as out:
-        total=0
-        while True:
-            block=response.read(1024*1024)
-            if not block:break
-            total+=len(block)
-            if total>offer['bytes']:raise ValueError('Download too large')
-            out.write(block)
+    gitlab()['download'](offer,archive)
     apply(root,archive,offer);finish(root);print('Update installed.');return 0

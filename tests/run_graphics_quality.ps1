@@ -9,8 +9,8 @@ foreach ($line in $lines) {
     if ($line -match '^([^=]+)=(.*)$') { [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process') }
 }
 $env:Path = "$vs/VC/Tools/Llvm/x64/bin;$env:Path"
-$python = 'E:/Recompilations/Dark Watch Recompiled/.venv/Scripts/python.exe'
-if (!(Test-Path $python)) { $python = 'python' }
+$python = 'python'
+
 New-Item -ItemType Directory -Force analysis | Out-Null
 & clang++ -std=c++20 -DNOMINMAX -DWIN32_LEAN_AND_MEAN -Isdk/runtime -Iout/build/release/_deps/imgui-src -Iout/build/release/_deps/tomlplusplus-src/include -fsyntax-only sdk/runtime/gpu/d3d12.cpp
 if ($LASTEXITCODE) { throw 'Production D3D12 translation unit does not compile.' }

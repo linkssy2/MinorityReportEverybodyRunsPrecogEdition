@@ -55,7 +55,10 @@ for asset in ('launcher.py','cover.png','tcltk/tk8.6/tk.tcl','tcltk/tcl8.6/init.
     assert (app/'usr'/asset).stat().st_size,asset
 assert any((app/'usr/compiler/lib/python3.10/lib-dynload').glob('_tkinter.*.so'))
 assert m['prepare']['args']==['prepare','{input:game}']
+assert 'repo' not in m and m['start']['opens']=='game'
 assert m['start']['args']==['play']
+assert m['folders']['game']==[{'path':'{data}/GameData/assets'}]
+assert m['saves']==['{data}/GameData/hdd','{data}/GameData/settings.toml']
 assert 'ao' in {option['id'] for option in m['settings']}
 for exe in ['select-iso','compiler/bin/python3.10','compiler/bin/clang++','compiler/bin/ld.lld']:
     path=app/'usr'/exe

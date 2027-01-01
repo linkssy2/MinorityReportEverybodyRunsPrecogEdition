@@ -17,7 +17,7 @@ def managed_root(package):
     for parent in [root,*root.parents]:
         if parent.is_symlink():raise ValueError('Linked managed directory is not supported.')
     root=root.resolve();package=package.resolve()
-    if root==package or root.is_relative_to(package) or package.is_relative_to(root):
+    if (root.is_relative_to(package) and root!=package/'recompdata') or package.is_relative_to(root):
         raise ValueError('Managed data must be separate from the downloaded package.')
     return root
 
